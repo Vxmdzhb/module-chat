@@ -39,8 +39,6 @@ final class ChatAttachmentService
         private readonly ImageSanitizer           $sanitizer,
     ) {}
 
-    public function enabled(): bool { return $this->config->uploadsEnabled(); }
-
     /** Whether $isMember may upload under the current config. */
     public function mayUpload(bool $isMember): bool
     {

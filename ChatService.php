@@ -45,8 +45,6 @@ final class ChatService
         private readonly ChatConfig          $config,
     ) {}
 
-    public function config(): ChatConfig { return $this->config; }
-
     // -------------------------------------------------------------------------
     // Room (single)
     // -------------------------------------------------------------------------

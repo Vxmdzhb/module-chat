@@ -3,9 +3,6 @@ declare(strict_types=1);
 
 namespace AstrX\Chat;
 
-use AstrX\Chat\Diagnostic\ChatDbDiagnostic;
-use AstrX\Result\Diagnostics;
-use AstrX\Result\DiagnosticLevel;
 use AstrX\Result\Result;
 use PDO;
 use PDOException;
@@ -23,6 +20,8 @@ use PDOException;
  */
 final class ChatPresenceRepository
 {
+    use ChatDbErrors;
+
     public function __construct(private readonly PDO $pdo) {}
 
     /** @return Result<bool> */
@@ -260,13 +259,5 @@ final class ChatPresenceRepository
             $stmt->execute([':cutoff' => $cutoff]);
             return Result::ok($stmt->rowCount());
         } catch (PDOException $e) { return $this->err($e); }
-    }
-
-    /** @return Result<never> */
-    private function err(PDOException $e): Result
-    {
-        return Result::err(null, Diagnostics::of(new ChatDbDiagnostic(
-            'astrx.chat/db_error', DiagnosticLevel::ERROR, $e->getMessage()
-        )));
     }
 }

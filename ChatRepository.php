@@ -3,12 +3,9 @@ declare(strict_types=1);
 
 namespace AstrX\Chat;
 
-use AstrX\Chat\Diagnostic\ChatDbDiagnostic;
-use AstrX\Result\Diagnostics;
 use AstrX\Result\Result;
 use PDO;
 use PDOException;
-use AstrX\Result\DiagnosticLevel;
 
 /**
  * Pure data-access for the `chat_room` + `chat_message` tables.
@@ -19,6 +16,8 @@ use AstrX\Result\DiagnosticLevel;
  */
 final class ChatRepository
 {
+    use ChatDbErrors;
+
     public function __construct(private readonly PDO $pdo) {}
 
     // -------------------------------------------------------------------------
@@ -41,24 +40,6 @@ final class ChatRepository
             /** @var list<array<string,mixed>> $rows */ $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
             return Result::ok($rows);
-        } catch (PDOException $e) {
-            return $this->err($e);
-        }
-    }
-
-    /** @return Result<array<string,mixed>|null> */
-    public function findRoomById(int $id): Result
-    {
-        try {
-            $stmt = $this->pdo->prepare(
-                'SELECT id, name, min_level, active, sort_order
-                   FROM chat_room WHERE id = :id'
-            );
-            $stmt->execute([':id' => $id]);
-            $fetched = $stmt->fetch(PDO::FETCH_ASSOC);
-            if ($fetched === false) { return Result::ok(null); }
-            /** @var array<string,mixed> $fetched */
-            return Result::ok($fetched);
         } catch (PDOException $e) {
             return $this->err($e);
         }
@@ -299,13 +280,4 @@ final class ChatRepository
     }
 
     // -------------------------------------------------------------------------
-
-    /** @return Result<never> */
-    private function err(PDOException $e): Result
-    {
-        return Result::err(null, Diagnostics::of(new ChatDbDiagnostic(
-                                                     'astrx.chat/db_error', DiagnosticLevel::ERROR,
-                                                     $e->getMessage(),
-                                                 )));
-    }
 }
