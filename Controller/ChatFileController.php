@@ -39,22 +39,19 @@ final class ChatFileController extends AbstractController
     public function handle(): Result
     {
         if ($this->gate->cannot(ChatPermission::VIEW)) {
-            http_response_code(404);
-            exit;
+            return $this->notFound();
         }
 
         $raw   = $this->request->query()->get('t') ?? '';
         $token = is_scalar($raw) ? (string) $raw : '';
         if (strlen($token) !== 32 || !ctype_xdigit($token)) {
-            http_response_code(404);
-            exit;
+            return $this->notFound();
         }
 
         $result = $this->repo->findByToken($token);
         $row    = $result->isOk() ? $result->unwrap() : null;
         if (!is_array($row)) {
-            http_response_code(404);
-            exit;
+            return $this->notFound();
         }
 
         $stored = is_scalar($row['stored_name'] ?? null) ? (string) $row['stored_name'] : '';
@@ -65,15 +62,13 @@ final class ChatFileController extends AbstractController
         // kept as they are when metadata stripping is off (to keep animations).
         if (preg_match('/^[a-f0-9]{32}\.(?:jpg|png|gif|webp)$/', $stored) !== 1
             || !in_array($mime, ['image/jpeg', 'image/png', 'image/gif', 'image/webp'], true)) {
-            http_response_code(404);
-            exit;
+            return $this->notFound();
         }
 
         $dir  = $this->config->uploadDir();
         $path = $dir . '/' . $stored;
         if ($dir === '' || !is_file($path)) {
-            http_response_code(404);
-            exit;
+            return $this->notFound();
         }
 
         header('Content-Type: ' . $mime);

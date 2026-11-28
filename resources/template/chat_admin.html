@@ -27,14 +27,14 @@
             <tr><th>{{col_select}}</th><th>{{col_nick}}</th><th>{{col_type}}</th><th>{{col_role}}</th><th>{{col_ip}}</th><th>{{col_status}}</th><th>{{col_joined}}</th></tr>
             {{#sessions}}
             <tr>
-                <td><input type="checkbox" name="idents[]" value="{{ident}}"></td>
+                <td><input type="checkbox" name="idents[]" value="{{ident}}" aria-label="{{col_select}}"></td>
                 <td>{{nick}}</td><td>{{type}}</td><td>{{role}}</td><td>{{ip}}</td><td>{{status}}</td><td>{{joined}}</td>
             </tr>
             {{/sessions}}
         </table>
         <p class="chat-admin-row">
             <label for="chat_kick_msg">{{chat_admin_kick_msg}}</label>
-            <input type="text" name="message" id="chat_kick_msg" class="input" maxlength="128" autocomplete="off" style="width:18em">
+            <input type="text" name="message" id="chat_kick_msg" class="input w18" maxlength="128" autocomplete="off">
         </p>
         <p class="chat-admin-row">
             <label><input type="checkbox" name="all_guests" value="1"> {{chat_admin_all_guests}}</label>
@@ -107,7 +107,7 @@
         <input type="hidden" name="prg_id" value="{{prg_id}}">
         <input type="hidden" name="_csrf"  value="{{csrf_token}}">
         <input type="hidden" name="action" value="topic">
-        <input type="text" name="topic" class="input" value="{{room_topic}}" placeholder="{{chat_admin_topic_ph}}" maxlength="255" autocomplete="off" style="width:22em">
+        <input type="text" name="topic" class="input w22" value="{{room_topic}}" placeholder="{{chat_admin_topic_ph}}" maxlength="255" autocomplete="off">
         <input type="submit" class="input" value="{{chat_admin_set_topic}}">
     </form>
 
@@ -117,7 +117,7 @@
         <input type="hidden" name="prg_id" value="{{prg_id}}">
         <input type="hidden" name="_csrf"  value="{{csrf_token}}">
         <input type="hidden" name="action" value="broadcast">
-        <input type="text" name="message" class="input" placeholder="{{chat_admin_broadcast_ph}}" maxlength="2000" autocomplete="off" style="width:28em">
+        <input type="text" name="message" class="input w28" placeholder="{{chat_admin_broadcast_ph}}" maxlength="2000" autocomplete="off">
         <input type="submit" class="input" value="{{chat_admin_broadcast}}">
     </form>
 

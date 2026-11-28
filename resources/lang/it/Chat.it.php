@@ -142,7 +142,6 @@ return [
     'chat.login_submit'  => 'Entra',
 
     // ── Sala d'attesa ──────────────────────────────────────────────────────────
-    'chat.wait_title'   => 'Attendi',
     'chat.wait_heading' => 'Sala d\'attesa',
     'chat.wait_message' => 'Entrerai nella chat a breve.',
     'chat.wait_seconds'  => 'Secondi rimanenti',
@@ -185,7 +184,7 @@ return [
     'chat.entry_password'      => 'Password d\'ingresso',
     'chat.disabled_default'    => 'La chat è al momento chiusa.',
     'chat.members_only_default' => 'Questa chat è riservata ai membri registrati.',
-    'chat.pm_to_name'          => 'o nome di un membro',
+    'chat.banned_notice' => 'Non puoi entrare in chat. {detail}',
 
     // ── Barra della chat ─────────────────────────────────────────────────────────
     'chat.nav.chat'    => 'Chat',
@@ -214,4 +213,5 @@ return [
     'chat.help.roles_head'      => 'Ruoli',
     'chat.help.roles'           => 'Admin e moderatori sono contrassegnati nell\'elenco online e possono espellere, silenziare o bandire. I membri sono sottolineati e collegati al profilo; gli ospiti sono normali.',
     'chat.help.rules_head'      => 'Regole',
+    'chat.nav.label' => 'Chat',
 ];

@@ -22,7 +22,7 @@
         <td>{{action}}</td>
         <td>{{mods}}</td>
         <td>
-            <form method="POST" style="display:inline">
+            <form class="inline" method="POST">
                 <input type="hidden" name="prg_id"    value="{{prg_id}}">
                 <input type="hidden" name="_csrf"     value="{{csrf_token}}">
                 <input type="hidden" name="action"    value="delete">
@@ -45,14 +45,14 @@
     <input type="hidden" name="_csrf"  value="{{csrf_token}}">
     <input type="hidden" name="action" value="add">
     <p>
-        <input type="text" name="pattern" class="input" placeholder="{{filter_pattern_ph}}" maxlength="255" autocomplete="off" style="width:20em">
+        <input type="text" name="pattern" class="input w20" placeholder="{{filter_pattern_ph}}" maxlength="255" autocomplete="off" aria-label="{{col_pattern}}">
         &nbsp;
-        <select name="kind" class="input">
+        <select name="kind" class="input" aria-label="{{col_kind}}">
             <option value="word">{{filter_kind_word}}</option>
             <option value="link">{{filter_kind_link}}</option>
             <option value="nick">{{filter_kind_nick}}</option>
         </select>
-        <select name="act" class="input">
+        <select name="act" class="input" aria-label="{{col_action}}">
             <option value="block">{{filter_action_block}}</option>
             <option value="kick">{{filter_action_kick}}</option>
         </select>

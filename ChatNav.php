@@ -33,6 +33,7 @@ final class ChatNav
         $helpUrl     = $this->urlGen->toPage($this->t->t('WORDING_CHAT_HELP'));
 
         $ctx->set('chat_nav_show', true);
+        $ctx->set('chat_nav_label', $this->t->t('chat.nav.label'));
 
         // ── URLs ─────────────────────────────────────────────────────────────
         $ctx->set('nav_chat_url',    $this->urlGen->toPage($this->t->t('WORDING_CHAT')));

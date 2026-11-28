@@ -142,7 +142,6 @@ return [
     'chat.login_submit'  => 'Enter',
 
     // ── Waiting room ───────────────────────────────────────────────────────────
-    'chat.wait_title'   => 'Please wait',
     'chat.wait_heading' => 'Waiting room',
     'chat.wait_message' => 'You will enter the chat shortly.',
     'chat.wait_seconds'  => 'Seconds remaining',
@@ -185,7 +184,7 @@ return [
     'chat.entry_password'      => 'Entry password',
     'chat.disabled_default'    => 'The chat is currently closed.',
     'chat.members_only_default' => 'This chat is open to registered members only.',
-    'chat.pm_to_name'          => 'or a member name',
+    'chat.banned_notice' => 'You may not enter the chat. {detail}',
 
     // ── Chat toolbar ────────────────────────────────────────────────────────────
     'chat.nav.chat'    => 'Chat',
@@ -214,4 +213,5 @@ return [
     'chat.help.roles_head'      => 'Roles',
     'chat.help.roles'           => 'Admins and moderators are marked in the online list and can kick, mute or ban. Members are underlined and link to their profile; guests are plain.',
     'chat.help.rules_head'      => 'Rules',
+    'chat.nav.label' => 'Chat',
 ];
