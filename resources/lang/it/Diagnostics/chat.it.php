@@ -54,8 +54,10 @@ return [
         'Sei stato espulso dalla chat.',
 
     'astrx.chat/banned' =>
-        fn(DiagnosticInterface $d, Translator $t): string =>
-        'Sei stato bandito dalla chat.',
+        function (DiagnosticInterface $d, Translator $t): string {
+            assert($d instanceof \AstrX\Chat\Diagnostic\ChatBannedDiagnostic);
+            return $t->t('chat.banned_notice', ['detail' => $d->ban()->message($t)]);
+        },
 
     'astrx.chat/nick_taken' =>
         fn(DiagnosticInterface $d, Translator $t): string =>

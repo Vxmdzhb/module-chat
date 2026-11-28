@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace AstrX\Chat;
 
-use AstrX\Admin\BanlistRepository;
+use AstrX\User\Ban\BanlistRepository;
 use AstrX\Auth\Gate;
 use AstrX\Chat\Diagnostic\ChatGateDeniedDiagnostic;
 use AstrX\Result\Diagnostics;
@@ -33,6 +33,7 @@ final class ChatModerationService
         private readonly ChatService         $announce,
         private readonly ChatKickPenalty     $kickPenalty,
         private readonly UserSession         $session,
+        private readonly ChatBans            $bans,
     ) {}
 
     /**
@@ -100,7 +101,8 @@ final class ChatModerationService
         }
 
         $nick      = is_scalar($p['nick']   ?? null) ? (string) $p['nick']   : '';
-        $ipStr     = is_scalar($p['ip_str'] ?? null) ? (string) $p['ip_str'] : '';
+        // Never a shared (Tor) address: it would ban every onion visitor.
+        $ipStr     = $this->bans->banIp(is_scalar($p['ip_str'] ?? null) ? (string) $p['ip_str'] : '');
         $isMember  = $this->isMemberFlag($p);
         $hexUserId = $isMember && is_scalar($p['user_id'] ?? null) ? (string) $p['user_id'] : '';
         // Cap a finite ban horizon at 10 years so a saturated duration

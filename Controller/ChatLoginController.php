@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace AstrX\Chat\Controller;
 
-use AstrX\Admin\BanlistRepository;
+use AstrX\Chat\ChatBans;
 use AstrX\Auth\Gate;
 use AstrX\Captcha\CaptchaService;
 use AstrX\Chat\ChatConfig;
@@ -69,7 +69,7 @@ final class ChatLoginController extends AbstractController
         private readonly UrlGenerator           $urlGen,
         private readonly Translator             $t,
         private readonly UserRepository         $users,
-        private readonly BanlistRepository      $banlist,
+        private readonly ChatBans               $bans,
         private readonly ChatService            $chat,
         private readonly ChatFilterService      $filters,
         private readonly Gate                   $gate,
@@ -98,15 +98,20 @@ final class ChatLoginController extends AbstractController
         if ($this->session->isLoggedIn()) {
             $identity = $this->presence->identity();
             if ($identity !== null) {
+                // A member banned or kicked from the chat stays out until it ends.
+                $ban = $this->bans->find($identity->nick, $this->request->ip(), $this->session->userId())
+                    ->drainTo($this->collector)->valueOr(null);
+                if ($ban instanceof \AstrX\User\Ban\Ban) {
+                    $this->presence->leave($identity->ident)->drainTo($this->collector);
+                    return $this->renderBanned($ban);
+                }
                 // Announce the join only on a real transition into the room.
                 $priorResult = $this->presence->presence($identity->ident);
                 $prior       = $priorResult->isOk() ? $priorResult->unwrap() : null;
                 $wasActive   = $prior !== null
                     && self::mInt($prior, 'status', 0) === ChatPresenceService::STATUS_ACTIVE;
 
-                $ip     = $this->clientIp();
-                $packed = $this->packIp($ip);
-                $this->presence->join($identity, ChatPresenceService::STATUS_ACTIVE, $packed)
+                $this->presence->join($identity, ChatPresenceService::STATUS_ACTIVE, $this->request->packedIp())
                     ->drainTo($this->collector);
                 if (!$wasActive) {
                     $this->chat->postSystem($identity->nick, 'join')->drainTo($this->collector);
@@ -203,13 +208,10 @@ final class ChatLoginController extends AbstractController
             return;
         }
 
-        // Banlist: IP or nickname.
-        $ip      = $this->clientIp();
-        $ipBan   = $this->banlist->findActiveBanForIp($ip);
-        $nickBan = $this->banlist->findActiveBanForNick($nick);
-        if (($ipBan->isOk() && $ipBan->unwrap() !== null)
-            || ($nickBan->isOk() && $nickBan->unwrap() !== null)) {
-            $this->emit(new ChatBannedDiagnostic('astrx.chat/banned', DiagnosticLevel::NOTICE));
+        // Banlist: the nickname, or the address (unless it is shared, as Tor's is).
+        $ban = $this->bans->find($nick, $this->request->ip())->drainTo($this->collector)->valueOr(null);
+        if ($ban instanceof \AstrX\User\Ban\Ban) {
+            $this->emit(new ChatBannedDiagnostic('astrx.chat/banned', DiagnosticLevel::NOTICE, $ban));
             return;
         }
 
@@ -217,7 +219,7 @@ final class ChatLoginController extends AbstractController
         $color  = $this->config->allowUserColor()
             ? $this->resolveColor($posted)
             : null;
-        $packed = $this->packIp($ip);
+        $packed = $this->request->packedIp();
 
         $this->presence->setGuestProfile($nick, $color);
         $identity = new ChatIdentity($token, false, null, $nick, $color, UserGroup::GUEST->value);
@@ -333,6 +335,14 @@ final class ChatLoginController extends AbstractController
         return $this->ok();
     }
 
+    /** @return Result<mixed> */
+    private function renderBanned(\AstrX\User\Ban\Ban $ban): Result
+    {
+        $this->ctx->set('chat_disabled',         true);
+        $this->ctx->set('chat_disabled_message', $this->t->t('chat.banned_notice', ['detail' => $ban->message($this->t)]));
+        return $this->ok();
+    }
+
     /**
      * Render the "members only" notice (members-only mode is on and the viewer
      * is a guest). Reuses the disabled-wrapper so the entry form is hidden.
@@ -409,17 +419,5 @@ final class ChatLoginController extends AbstractController
         return null;
     }
 
-    private function clientIp(): string
-    {
-        $ipRaw = $this->request->server()->get('REMOTE_ADDR');
-        return is_scalar($ipRaw) ? (string) $ipRaw : '';
-    }
 
-    private function packIp(string $ip): ?string
-    {
-        if ($ip === '' || !filter_var($ip, FILTER_VALIDATE_IP)) {
-            return null;
-        }
-        return inet_pton($ip) ?: null;
-    }
 }

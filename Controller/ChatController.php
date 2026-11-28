@@ -4,6 +4,9 @@ declare(strict_types=1);
 namespace AstrX\Chat\Controller;
 
 use AstrX\Auth\Gate;
+use AstrX\Chat\ChatBans;
+use AstrX\Chat\Diagnostic\ChatBannedDiagnostic;
+use AstrX\User\Ban\Ban;
 use AstrX\Chat\ChatConfig;
 use AstrX\Chat\ChatNav;
 use AstrX\Chat\ChatPmService;
@@ -61,6 +64,7 @@ final class ChatController extends AbstractController
         private readonly UrlGenerator           $urlGen,
         private readonly Translator             $t,
         private readonly ChatNav                $nav,
+        private readonly ChatBans               $bans,
     ) {
         parent::__construct($collector);
     }
@@ -152,7 +156,7 @@ final class ChatController extends AbstractController
             if (trim($to) === '') {
                 $to = self::mStr($posted, 'to', '');
             }
-            $this->pm->send($identity, $to, self::mStr($posted, 'content', ''), $this->packedIp())
+            $this->pm->send($identity, $to, self::mStr($posted, 'content', ''), $this->request->packedIp())
                 ->drainTo($this->collector);
             return $this->selfUrl();
         }
@@ -164,7 +168,7 @@ final class ChatController extends AbstractController
         $to      = $toName !== '' ? $toName : trim(self::mStr($posted, 'to', ''));
         $content = self::mStr($posted, 'content', '');
         if ($to !== '' && $this->config->allowPm()) {
-            $this->pm->send($identity, $to, $content, $this->packedIp())->drainTo($this->collector);
+            $this->pm->send($identity, $to, $content, $this->request->packedIp())->drainTo($this->collector);
             return $this->selfUrl();
         }
         $attachment = null;
@@ -172,7 +176,7 @@ final class ChatController extends AbstractController
         if ($uploaded instanceof UploadedFile && $uploaded->isValid()) {
             $attachment = $uploaded;
         }
-        $this->chat->post($identity, $content, $this->packedIp(), $attachment)->drainTo($this->collector);
+        $this->chat->post($identity, $content, $this->request->packedIp(), $attachment)->drainTo($this->collector);
         return $this->selfUrl();
     }
 
@@ -208,6 +212,20 @@ final class ChatController extends AbstractController
             $this->redirect($this->loginUrl());
         }
 
+        // A ban (the chat's own, or the site's) on the nick, the account or the
+        // address ends a stay in the room, also one that began before it: the
+        // participant leaves the roster and the entry page says why (for a
+        // member it shows the ban itself; a guest gets it as a notice).
+        $ban = $this->bans->find($identity->nick, $this->request->ip(), $identity->userId)
+            ->drainTo($this->collector)->valueOr(null);
+        if ($ban instanceof Ban) {
+            $this->presence->leave($identity->ident)->drainTo($this->collector);
+            if (!$identity->isMember) {
+                $this->emit(new ChatBannedDiagnostic('astrx.chat/banned', DiagnosticLevel::NOTICE, $ban));
+            }
+            $this->redirect($this->loginUrl());
+        }
+
         $presResult = $this->presence->presence($identity->ident);
         $presResult->drainTo($this->collector);
         $p = $presResult->isOk() ? $presResult->unwrap() : null;
@@ -217,7 +235,7 @@ final class ChatController extends AbstractController
             if (!$identity->isMember) {
                 $this->redirect($this->loginUrl());
             }
-            $this->presence->join($identity, ChatPresenceService::STATUS_ACTIVE, $this->packedIp())
+            $this->presence->join($identity, ChatPresenceService::STATUS_ACTIVE, $this->request->packedIp())
                 ->drainTo($this->collector);
             $this->chat->postSystem($identity->nick, 'join')->drainTo($this->collector);
         } else {
@@ -390,16 +408,6 @@ final class ChatController extends AbstractController
         exit;
     }
 
-    /** The guest's / member's packed IP (inet_pton), or null when unavailable. */
-    private function packedIp(): ?string
-    {
-        $ipRaw = $this->request->server()->get('REMOTE_ADDR');
-        $ip    = is_scalar($ipRaw) ? (string) $ipRaw : '';
-        if ($ip === '' || !filter_var($ip, FILTER_VALIDATE_IP)) {
-            return null;
-        }
-        return inet_pton($ip) ?: null;
-    }
 
     private function selfUrl(): string
     {

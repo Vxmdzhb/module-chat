@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace AstrX\Chat;
 
-use AstrX\Admin\BanlistRepository;
+use AstrX\User\Ban\BanlistRepository;
 
 /**
  * The shared chat "kick penalty" — a short entry ban under the 'chat' route (by nick + IP)
@@ -12,8 +12,7 @@ use AstrX\Admin\BanlistRepository;
  * A kick is just a ban with a short expiry, so both paths that remove someone —
  * a moderator's kick and the automatic word/link filter kick — enforce through
  * this ONE place and the ONE banlist, rather than each writing its own rows.
- * Chat entry re-checks the banlist (`findActiveBanForIp`/`findActiveBanForNick`),
- * so the penalty is what actually keeps them out until it expires; NULL end
+ * Chat entry re-checks the banlist (ChatBans), so the penalty is what actually keeps them out until it expires; NULL end
  * (a full ban) is the same mechanism with no expiry.
  *
  * No-op when the penalty is disabled (0). Best-effort: a failed ban never
@@ -27,6 +26,7 @@ final class ChatKickPenalty
     public function __construct(
         private readonly BanlistRepository $banlist,
         private readonly ChatConfig        $config,
+        private readonly ChatBans          $bans,
     ) {}
 
     public function apply(string $nick, string $ipStr, string $reason): void
@@ -40,6 +40,7 @@ final class ChatKickPenalty
         if ($nick !== '') {
             $this->banlist->banNick($nick, $reason, $route, $end);
         }
+        $ipStr = $this->bans->banIp($ipStr);   // never a shared (Tor) address
         if ($ipStr !== '') {
             $this->banlist->banCidr($ipStr, $reason, $route, $end);
         }
