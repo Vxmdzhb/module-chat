@@ -103,7 +103,7 @@ final class ChatSettingsController extends AbstractController
             self::mInt($posted, 'messages_shown', $this->config->messagesShown()),
             self::mBool($posted, 'show_timestamps'),
             self::mInt($posted, 'font_size', 16),
-            $this->resolveColor($posted),
+            $this->resolveColor($posted, $ident),
             self::mBool($posted, 'link_conversion'),
             $this->resolveBgColor($posted),
             $this->resolveFont($posted),
@@ -113,6 +113,9 @@ final class ChatSettingsController extends AbstractController
             $this->resolveTimezone($posted),
             self::mStr($posted, 'notes', ''),
         )->drainTo($this->collector);
+
+        // The roster shows the new colour at once, not only after a rejoin.
+        $this->presence->syncColor($ident->ident)->drainTo($this->collector);
     }
 
     // -------------------------------------------------------------------------
@@ -138,21 +141,33 @@ final class ChatSettingsController extends AbstractController
 
         // Colour: a whitelisted named dropdown + a custom #hex field. A stored
         // hex shows in the custom field; a stored name selects in the dropdown.
-        $current      = is_string($eff['text_color'] ?? null) ? (string) $eff['text_color'] : '';
+        // Someone who never chose one sees the colour they are shown in now
+        // (the random one fixed for them, or the room's default) selected.
+        $current      = is_string($eff['text_color'] ?? null) ? (string) $eff['text_color'] : ($ident->color ?? '');
         $isHexCurrent = preg_match('/^#[0-9a-fA-F]{3}$|^#[0-9a-fA-F]{6}$/', $current) === 1;
         $options      = [];
+        $anySelected  = $isHexCurrent;
         foreach (ChatStyles::palette() as $opt) {
+            $selected     = !$isHexCurrent && strtolower($current) === $opt['value'];
+            $anySelected  = $anySelected || $selected;
             $options[] = [
                 'value'    => $opt['value'],
                 'label'    => $opt['label'],
-                'selected' => !$isHexCurrent && strtolower($current) === $opt['value'],
+                'swatch'   => ChatStyles::swatchFor($opt['value']),
+                'selected' => $selected,
             ];
         }
         $this->ctx->set('color_options',          $options);
-        $this->ctx->set('color_default_selected', $current === '');
-        $this->ctx->set('text_color_custom',      $isHexCurrent ? $current : '');
+        $this->ctx->set('color_random_selected',  !$anySelected);
+        // A #hex colour (typed, or a random pick) is listed first as the current
+        // one, so saving other settings keeps it.
+        $this->ctx->set('color_current_hex',      $isHexCurrent ? strtolower($current) : '');
+        $this->ctx->set('color_current_label',    $this->t->t('chat.color_current'));
+        $this->ctx->set('my_color',               $ident->color !== null ? ChatStyles::safeColor($ident->color) : '');
+        $this->ctx->set('color_picker_css',       ChatStyles::pickerCss());
 
-        // Background colour — same palette + custom-hex + random pattern as text.
+        // Background colour — same palette + custom-hex + random pattern as text,
+        // each choice shown as a swatch with legible text on it.
         $bgCurrent = is_string($eff['bg_color'] ?? null) ? (string) $eff['bg_color'] : '';
         $bgIsHex   = preg_match('/^#[0-9a-fA-F]{3}$|^#[0-9a-fA-F]{6}$/', $bgCurrent) === 1;
         $bgOptions = [];
@@ -160,6 +175,7 @@ final class ChatSettingsController extends AbstractController
             $bgOptions[] = [
                 'value'    => $opt['value'],
                 'label'    => $opt['label'],
+                'fg'       => ChatStyles::textOn($opt['value']),
                 'selected' => !$bgIsHex && strtolower($bgCurrent) === $opt['value'],
             ];
         }
@@ -213,7 +229,7 @@ final class ChatSettingsController extends AbstractController
         $this->ctx->set('label_show_timestamps', $this->t->t('chat.settings.show_timestamps'));
         $this->ctx->set('label_font_size',       $this->t->t('chat.settings.font_size'));
         $this->ctx->set('label_text_color',      $this->t->t('chat.settings.text_color'));
-        $this->ctx->set('color_default_label',   $this->t->t('chat.color_default'));
+        $this->ctx->set('bg_default_label',      $this->t->t('chat.color_bg_none'));
         $this->ctx->set('color_random_label',    $this->t->t('chat.color_random'));
         $this->ctx->set('color_custom_label',    $this->t->t('chat.color_custom'));
         $this->ctx->set('label_link_conversion', $this->t->t('chat.settings.link_conversion'));
@@ -254,13 +270,16 @@ final class ChatSettingsController extends AbstractController
      *
      * @param array<string,mixed> $posted
      */
-    private function resolveColor(array $posted): ?string
+    private function resolveColor(array $posted, ChatIdentity $ident): ?string
     {
         $custom = trim(self::mStr($posted, 'text_color_custom', ''));
         if ($custom !== '' && preg_match('/^#[0-9a-fA-F]{3}$|^#[0-9a-fA-F]{6}$/', $custom) === 1) {
             return strtolower($custom);
         }
         $named = strtolower(trim(self::mStr($posted, 'text_color', '')));
+        if ($named === 'current') {
+            return $this->settings->ownTextColor($ident->ident) ?? $ident->color;
+        }
         if ($named === 'random') {
             return ChatStyles::randomColor();
         }

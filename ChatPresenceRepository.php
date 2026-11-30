@@ -242,6 +242,20 @@ final class ChatPresenceRepository
         } catch (PDOException $e) { return $this->err($e); }
     }
 
+    /**
+     * The colour the roster shows a participant in.
+     *
+     * @return Result<bool>
+     */
+    public function setColor(string $ident, ?string $color): Result
+    {
+        try {
+            $this->pdo->prepare('UPDATE chat_presence SET color = :c WHERE ident = :id')
+                ->execute([':c' => $color, ':id' => $ident]);
+            return Result::ok(true);
+        } catch (PDOException $e) { return $this->err($e); }
+    }
+
     /** @return Result<bool> */
     public function remove(string $ident): Result
     {

@@ -14,14 +14,6 @@
         {{^hide_chatters}}<a class="input" href="{{users_url}}" target="astrx_chat_users">{{chat_reload_online}}</a>{{/hide_chatters}}
         {{#can_post}}<a class="input" href="{{self_url}}" target="_top">{{chat_reload_postbox}}</a>{{/can_post}}
         {{/nav_show_reload}}
-        {{#can_post}}
-        <form method="POST" class="chat-inline">
-            <input type="hidden" name="prg_id" value="{{prg_id}}">
-            <input type="hidden" name="_csrf"  value="{{csrf_token}}">
-            <input type="hidden" name="action" value="postbox">
-            <input type="submit" class="input" value="{{chat_postbox_toggle_label}}">
-        </form>
-        {{/can_post}}
         {{#nav_show_rearrange}}
         <form method="POST" class="chat-inline">
             <input type="hidden" name="prg_id" value="{{prg_id}}">
@@ -81,20 +73,21 @@
             <label for="chat_to">{{chat_send_to}}:</label>
             <select name="to" id="chat_to" class="input">
                 <option value="">{{chat_to_everyone}}</option>
-                {{#pm_recipients}}<option value="{{nick}}">{{nick}}</option>{{/pm_recipients}}
+                {{#pm_recipients}}<option value="{{nick}}"{{#selected}} selected{{/selected}}>{{nick}}</option>{{/pm_recipients}}
             </select>
         </p>
         {{#postbox_multiline}}
-        <textarea name="content" id="chat_content" rows="3" class="input chat-postbox" maxlength="{{max_length}}" placeholder="{{chat_placeholder}}" aria-label="{{chat_placeholder}}" autocomplete="off"></textarea><br>
+        <textarea name="content" id="chat_content" rows="3" class="input chat-postbox" maxlength="{{max_length}}" placeholder="{{chat_placeholder}}" aria-label="{{chat_placeholder}}" autocomplete="off">{{chat_draft}}</textarea><br>
         {{/postbox_multiline}}
         {{^postbox_multiline}}
-        <input type="text" name="content" id="chat_content" class="input chat-postbox" maxlength="{{max_length}}" placeholder="{{chat_placeholder}}" aria-label="{{chat_placeholder}}" autocomplete="off">
+        <input type="text" name="content" id="chat_content" class="input chat-postbox" value="{{chat_draft}}" maxlength="{{max_length}}" placeholder="{{chat_placeholder}}" aria-label="{{chat_placeholder}}" autocomplete="off">
         {{/postbox_multiline}}
         {{#uploads_ok}}
         <p class="chat-upload"><label for="chat_attach">{{chat_attach_label}}</label>
             <input type="file" name="attachment" id="chat_attach" class="input" accept="image/*"></p>
         {{/uploads_ok}}
         <input type="submit" class="input" value="{{chat_send}}">
+        <button type="submit" name="postbox_toggle" value="1" class="input chat-postbox-toggle" title="{{chat_postbox_toggle_hint}}">{{chat_postbox_toggle_label}}</button>
     </form>
     <p class="chat-hint"><small>{{chat_formatting_hint}}</small></p>
     {{/can_post}}

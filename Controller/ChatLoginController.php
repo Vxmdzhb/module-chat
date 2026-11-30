@@ -270,8 +270,8 @@ final class ChatLoginController extends AbstractController
 
         $this->ctx->set('nick_max',    $this->config->nickMaxLen());
         $this->ctx->set('allow_color', $this->config->allowUserColor());
-        $this->ctx->set('color_options',       ChatStyles::palette());
-        $this->ctx->set('color_default_label', $this->t->t('chat.color_default'));
+        $this->ctx->set('color_options',       ChatStyles::pickerOptions());
+        $this->ctx->set('color_picker_css',    ChatStyles::pickerCss());
         $this->ctx->set('color_random_label',  $this->t->t('chat.color_random'));
         $this->ctx->set('color_custom_label',  $this->t->t('chat.color_custom'));
 
@@ -397,7 +397,8 @@ final class ChatLoginController extends AbstractController
 
     /**
      * Resolve the chosen colour: a valid custom #hex wins, otherwise the named
-     * palette selection (whitelisted). Returns null when neither is valid.
+     * palette selection (whitelisted). "Random", and anything else, is a random
+     * palette colour: there is no colourless choice.
      *
      * @param array<string,mixed> $posted
      */
@@ -408,15 +409,13 @@ final class ChatLoginController extends AbstractController
             return strtolower($custom);
         }
         $named = strtolower(trim(self::mStr($posted, 'color', '')));
-        if ($named === 'random') {
-            return ChatStyles::randomColor();
-        }
         foreach (ChatStyles::palette() as $opt) {
             if ($opt['value'] === $named) {
                 return $named;
             }
         }
-        return null;
+        $random = ChatStyles::randomColor();
+        return $random !== '' ? $random : null;
     }
 
 

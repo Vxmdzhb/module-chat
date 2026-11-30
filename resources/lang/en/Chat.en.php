@@ -136,9 +136,10 @@ return [
     'chat.login_rules'   => 'Rules',
     'chat.guest_nick'    => 'Nickname',
     'chat.login_color'   => 'Colour',
-    'chat.color_default' => 'Default',
+    'chat.color_bg_none' => 'None (the theme\'s)',
     'chat.color_random'  => 'Random',
     'chat.color_custom'  => 'Custom #hex',
+    'chat.color_current' => 'Current',
     'chat.login_submit'  => 'Enter',
 
     // ── Waiting room ───────────────────────────────────────────────────────────
@@ -200,6 +201,8 @@ return [
     'chat.rearrange'       => 'Rearrange',
     'chat.postbox_multiline' => 'Multiline',
     'chat.postbox_single'    => 'Single line',
+    'chat.postbox_multiline_hint' => 'Switch to a box that takes several lines (what you typed stays)',
+    'chat.postbox_single_hint'    => 'Switch back to one line (what you typed stays)',
 
     // ── Help page ───────────────────────────────────────────────────────────────
     'chat.help.heading'         => 'Chat help',

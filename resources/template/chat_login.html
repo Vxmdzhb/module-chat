@@ -2,6 +2,7 @@
     <style>
     #chat-login .chat-online-now { margin: .2em 0 .8em; }
     #chat-login .chat-online-now .chat-member { text-decoration: underline; }
+    {{&color_picker_css}}
     </style>
     {{#chat_disabled}}<div class="chat-disabled"><p>{{chat_disabled_message}}</p></div>{{/chat_disabled}}
     {{^chat_disabled}}
@@ -30,10 +31,9 @@
         {{#allow_color}}
         <p>
             <label for="chat_color">{{chat_login_color_label}}: </label>
-            <select name="color" id="chat_color" class="input">
-                <option value="">{{color_default_label}}</option>
-                <option value="random">{{color_random_label}}</option>
-                {{#color_options}}<option value="{{value}}" style="color:{{value}}">{{label}}</option>{{/color_options}}
+            <select name="color" id="chat_color" class="input chat-color-pick">
+                <option value="random" class="chat-rainbow" selected>&#x1F308; {{color_random_label}}</option>
+                {{#color_options}}<option value="{{value}}" style="color:{{value}}{{#swatch}};background-color:{{swatch}}{{/swatch}}">{{label}}</option>{{/color_options}}
             </select>
             <input type="text" name="color_custom" class="input" placeholder="{{color_custom_label}}"
                    maxlength="7" autocomplete="off" spellcheck="false">

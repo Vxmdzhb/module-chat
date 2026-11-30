@@ -137,6 +137,18 @@ final class ChatController extends AbstractController
             return $this->selfUrl();
         }
 
+        // The single-line/multiline button beside Send: it submits the send
+        // form, so what was typed so far, and the recipient, come back in the
+        // other box instead of being sent or lost.
+        if ($action === 'post' && self::mStr($posted, 'postbox_toggle', '') !== '') {
+            $this->presence->togglePostbox();
+            $this->presence->keepDraft(
+                mb_substr(self::mStr($posted, 'content', ''), 0, max(1, $this->config->maxLength())),
+                trim(self::mStr($posted, 'to', '')),
+            );
+            return $this->selfUrl();
+        }
+
         if ($action === 'topic') {
             // setTopic() re-checks CHAT_MODERATE itself.
             $this->chat->setTopic(self::mStr($posted, 'topic', ''))->drainTo($this->collector);
@@ -229,6 +241,9 @@ final class ChatController extends AbstractController
         $presResult = $this->presence->presence($identity->ident);
         $presResult->drainTo($this->collector);
         $p = $presResult->isOk() ? $presResult->unwrap() : null;
+        if ($p !== null) {
+            $this->presence->syncColor($identity->ident, $p)->drainTo($this->collector);
+        }
 
         if ($p === null) {
             // No presence row: members auto-join active; guests must go to login.
@@ -294,6 +309,9 @@ final class ChatController extends AbstractController
         $topic    = $this->chat->effectiveTopic();
         $unreadPm = $this->pm->unread($identity->ident);
 
+        // What was typed before the post box changed mode (once; then it's gone).
+        $draft = $this->presence->takeDraft();
+
         // Online users (excluding self) for the PM recipient dropdown.
         $pmRecipients = [];
         if ($allowPm) {
@@ -302,7 +320,7 @@ final class ChatController extends AbstractController
             foreach (($onlineResult->isOk() ? $onlineResult->unwrap() : []) as $u) {
                 $nick = self::mStr($u, 'nick', '');
                 if ($nick !== '' && self::mStr($u, 'ident', '') !== $identity->ident) {
-                    $pmRecipients[] = ['nick' => $nick];
+                    $pmRecipients[] = ['nick' => $nick, 'selected' => $draft['to'] !== '' && $draft['to'] === $nick];
                 }
             }
         }
@@ -342,11 +360,17 @@ final class ChatController extends AbstractController
         $this->ctx->set('self_url',           $this->selfUrl());
 
         // Post box mode (single-line ↔ multiline) + the toggle button's label,
-        // which names the OTHER mode you'd switch to.
+        // which names the OTHER mode you'd switch to, and what was typed before
+        // switching (a single line can't hold line breaks: they become spaces).
         $multiline = $this->presence->postboxMultiline();
         $this->ctx->set('postbox_multiline', $multiline);
         $this->ctx->set('chat_postbox_toggle_label',
             $this->t->t($multiline ? 'chat.postbox_single' : 'chat.postbox_multiline'));
+        $this->ctx->set('chat_postbox_toggle_hint',
+            $this->t->t($multiline ? 'chat.postbox_single_hint' : 'chat.postbox_multiline_hint'));
+        $this->ctx->set('chat_draft', $multiline
+            ? $draft['content']
+            : trim((string) preg_replace('/\s*[\r\n]+\s*/', ' ', $draft['content'])));
 
         // Chat toolbar (Chat · Profile · Help), shown on this shell page.
         $this->nav->apply($this->ctx, 'chat');

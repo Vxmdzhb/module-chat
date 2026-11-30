@@ -54,7 +54,7 @@ return [
 
         // ── Colours ───────────────────────────────────────────────────────
         'allow_user_color'       => true,   // may users pick a text colour
-        'default_color'          => '',     // '' = theme default
+        'default_color'          => '',     // '' = a random colour for each person
         'default_bg_color'       => '',     // global frame background ('' = theme default)
         'default_font_family'    => '',     // global default font key ('' = theme default)
 

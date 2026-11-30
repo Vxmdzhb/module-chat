@@ -58,7 +58,7 @@ return [
     'admin.config.chat.field.nick_max_len'            => 'Max nickname length',
     'admin.config.chat.field.names_link_to_profile'   => 'Link member names to profiles',
     'admin.config.chat.field.allow_user_color'        => 'Allow user colours',
-    'admin.config.chat.field.default_color'           => 'Default text colour',
+    'admin.config.chat.field.default_color'           => 'Default text colour (empty: a random one for each person)',
     'admin.config.chat.field.allow_pm'                => 'Allow private messages',
     'admin.config.chat.field.pm_retention_minutes'    => 'PM retention (minutes, 0 = keep forever)',
     'admin.config.chat.field.censor_words'            => 'Censored words (one per line)',

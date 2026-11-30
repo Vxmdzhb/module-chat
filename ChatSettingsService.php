@@ -97,6 +97,21 @@ final class ChatSettingsService
         return null;
     }
 
+    /**
+     * The text colour this identity chose itself, or null when it never chose
+     * one (the room default and the random colour are not counted).
+     */
+    public function ownTextColor(string $ident): ?string
+    {
+        $r = $this->repo->find($ident);
+        if (!$r->isOk()) {
+            return null;
+        }
+        $row = $r->unwrap();
+        $tc  = is_array($row) ? ($row['text_color'] ?? null) : null;
+        return is_string($tc) && $tc !== '' ? $tc : null;
+    }
+
     public function clampRefresh(int $v): int
     {
         return max($this->config->minRefreshSecs(), min($this->config->maxRefreshSecs(), $v));

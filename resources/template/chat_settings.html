@@ -5,10 +5,11 @@
     #chat-settings .chat-set-row { margin: .35em 0; }
     #chat-settings .chat-set-row label.lbl { display: inline-block; min-width: 14em; }
     #chat-settings .chat-set-hint { font-style: italic; font-size: .85em; }
+    {{&color_picker_css}}
     </style>
     <h2>{{settings_heading}}</h2>
 
-    <p class="chat-set-id">{{posting_as_label}}: <strong>{{posting_as_nick}}</strong>{{^is_member}} <em>{{guest_tag}}</em>{{/is_member}}</p>
+    <p class="chat-set-id">{{posting_as_label}}: <strong{{#my_color}} style="color:{{my_color}}"{{/my_color}}>{{posting_as_nick}}</strong>{{^is_member}} <em>{{guest_tag}}</em>{{/is_member}}</p>
 
     <form method="POST" class="chat-settings">
         <input type="hidden" name="prg_id" value="{{prg_id}}">
@@ -62,20 +63,20 @@
         <h3>{{section_colours}}</h3>
         <p class="chat-set-row">
             <label class="lbl" for="chat_text_color">{{label_text_color}}</label>
-            <select name="text_color" id="chat_text_color" class="input">
-                <option value=""{{#color_default_selected}} selected{{/color_default_selected}}>{{color_default_label}}</option>
-                <option value="random">{{color_random_label}}</option>
-                {{#color_options}}<option value="{{value}}" style="color:{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/color_options}}
+            <select name="text_color" id="chat_text_color" class="input chat-color-pick">
+                {{#color_current_hex}}<option value="current" style="color:{{color_current_hex}}" selected>{{color_current_label}} ({{color_current_hex}})</option>{{/color_current_hex}}
+                <option value="random" class="chat-rainbow"{{#color_random_selected}} selected{{/color_random_selected}}>&#x1F308; {{color_random_label}}</option>
+                {{#color_options}}<option value="{{value}}" style="color:{{value}}{{#swatch}};background-color:{{swatch}}{{/swatch}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/color_options}}
             </select>
             <input type="text" name="text_color_custom" id="chat_text_color_custom" class="input"
-                   value="{{text_color_custom}}" maxlength="7" placeholder="{{color_custom_label}}" autocomplete="off" spellcheck="false">
+                   value="" maxlength="7" placeholder="{{color_custom_label}}" autocomplete="off" spellcheck="false">
         </p>
         <p class="chat-set-row">
             <label class="lbl" for="chat_bg_color">{{label_bg_color}}</label>
-            <select name="bg_color" id="chat_bg_color" class="input">
-                <option value=""{{#bg_default_selected}} selected{{/bg_default_selected}}>{{color_default_label}}</option>
-                <option value="random">{{color_random_label}}</option>
-                {{#bg_options}}<option value="{{value}}" style="color:{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/bg_options}}
+            <select name="bg_color" id="chat_bg_color" class="input chat-bg-pick">
+                <option value=""{{#bg_default_selected}} selected{{/bg_default_selected}}>{{bg_default_label}}</option>
+                <option value="random" class="chat-rainbow">&#x1F308; {{color_random_label}}</option>
+                {{#bg_options}}<option value="{{value}}" style="background-color:{{value}};color:{{fg}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/bg_options}}
             </select>
             <input type="text" name="bg_color_custom" id="chat_bg_color_custom" class="input"
                    value="{{bg_color_custom}}" maxlength="7" placeholder="{{color_custom_label}}" autocomplete="off" spellcheck="false">

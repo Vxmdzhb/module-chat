@@ -136,9 +136,10 @@ return [
     'chat.login_rules'   => 'Regole',
     'chat.guest_nick'    => 'Nickname',
     'chat.login_color'   => 'Colore',
-    'chat.color_default' => 'Predefinito',
+    'chat.color_bg_none' => 'Nessuno (quello del tema)',
     'chat.color_random'  => 'Casuale',
     'chat.color_custom'  => 'Personalizzato #hex',
+    'chat.color_current' => 'Attuale',
     'chat.login_submit'  => 'Entra',
 
     // ── Sala d'attesa ──────────────────────────────────────────────────────────
@@ -200,6 +201,8 @@ return [
     'chat.rearrange'       => 'Riorganizza',
     'chat.postbox_multiline' => 'Multiriga',
     'chat.postbox_single'    => 'Riga singola',
+    'chat.postbox_multiline_hint' => 'Passa a una casella su più righe (quello che hai scritto resta)',
+    'chat.postbox_single_hint'    => 'Torna a una riga sola (quello che hai scritto resta)',
 
     // ── Pagina di aiuto ──────────────────────────────────────────────────────────
     'chat.help.heading'         => 'Guida alla chat',

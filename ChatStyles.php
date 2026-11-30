@@ -40,20 +40,171 @@ final class ChatStyles
         return $out;
     }
 
+    /** The palette's colours as #rrggbb, for working out legible contrast. */
+    private const HEX = [
+        'red' => '#ff0000', 'orange' => '#ffa500', 'gold' => '#ffd700', 'yellow' => '#ffff00',
+        'lime' => '#00ff00', 'green' => '#008000', 'teal' => '#008080', 'cyan' => '#00ffff',
+        'blue' => '#0000ff', 'navy' => '#000080', 'purple' => '#800080', 'magenta' => '#ff00ff',
+        'pink' => '#ffc0cb', 'brown' => '#a52a2a', 'gray' => '#808080', 'silver' => '#c0c0c0',
+        'white' => '#ffffff', 'black' => '#000000',
+    ];
+
+    /** The stripes of the "Random" choice, red to violet. */
+    private const RAINBOW = 'linear-gradient(90deg,#e40303,#ff8c00,#ffd000,#00a838,#1e6bff,#9b30d9)';
+
     /**
-     * A random colour name drawn from {@see palette()}. Backs the "random"
-     * option in the colour pickers: the choice is resolved to a concrete palette
-     * colour server-side at submit time, so what gets stored (and later shown as
-     * selected) is a real colour, never the literal "random". Returns '' only if
-     * the palette is somehow empty.
+     * The relative luminance a random colour is given: half way, in contrast,
+     * between black and white, so it reads on the dark themes and on the light
+     * ones alike (about 4.5:1 against either).
+     */
+    private const MID_LUMINANCE = 0.18;
+
+    /**
+     * A random colour, for the "Random" choice: any hue, at the luminance of
+     * {@see MID_LUMINANCE}, as #rrggbb. The choice is resolved server-side at
+     * submit time, so what gets stored is a real colour, never "random".
      */
     public static function randomColor(): string
     {
-        $palette = self::palette();
-        if ($palette === []) {
-            return '';
+        return self::midTone(random_int(0, 359));
+    }
+
+    /**
+     * The random colour of someone who never chose one: its hue comes from a
+     * hash of their identity, so it stays the same for them from one message,
+     * and one visit, to the next.
+     */
+    public static function colorFor(string $ident): string
+    {
+        $n = (int) hexdec(substr(hash('sha256', 'astrx-chat-color|' . $ident), 0, 7));
+        return self::midTone($n % 360);
+    }
+
+    /** The colour of hue $hue (degrees), saturated, at {@see MID_LUMINANCE}, as #rrggbb. */
+    public static function midTone(int $hue): string
+    {
+        $lo  = 0.0;
+        $hi  = 1.0;
+        $rgb = [0, 0, 0];
+        for ($i = 0; $i < 24; $i++) {
+            $l   = ($lo + $hi) / 2;
+            $rgb = self::hsl($hue, 0.9, $l);
+            if (self::luminance($rgb) < self::MID_LUMINANCE) {
+                $lo = $l;
+            } else {
+                $hi = $l;
+            }
         }
-        return $palette[random_int(0, count($palette) - 1)]['value'];
+        return sprintf('#%02x%02x%02x', $rgb[0], $rgb[1], $rgb[2]);
+    }
+
+    /**
+     * HSL to 0–255 RGB.
+     *
+     * @return array{int, int, int}
+     */
+    private static function hsl(int $hue, float $s, float $l): array
+    {
+        $c = (1 - abs(2 * $l - 1)) * $s;
+        $h = (($hue % 360) + 360) % 360 / 60;
+        $x = $c * (1 - abs(fmod($h, 2) - 1));
+        [$r, $g, $b] = match (true) {
+            $h < 1  => [$c, $x, 0.0],
+            $h < 2  => [$x, $c, 0.0],
+            $h < 3  => [0.0, $c, $x],
+            $h < 4  => [0.0, $x, $c],
+            $h < 5  => [$x, 0.0, $c],
+            default => [$c, 0.0, $x],
+        };
+        $m = $l - $c / 2;
+        return [
+            (int) round(($r + $m) * 255),
+            (int) round(($g + $m) * 255),
+            (int) round(($b + $m) * 255),
+        ];
+    }
+
+    /**
+     * WCAG relative luminance of 0–255 RGB.
+     *
+     * @param array{int, int, int} $rgb
+     */
+    public static function luminance(array $rgb): float
+    {
+        $lum = 0.0;
+        foreach ([[0, 0.2126], [1, 0.7152], [2, 0.0722]] as [$at, $weight]) {
+            $c    = $rgb[$at] / 255;
+            $c    = $c <= 0.03928 ? $c / 12.92 : (($c + 0.055) / 1.055) ** 2.4;
+            $lum += $weight * $c;
+        }
+        return $lum;
+    }
+
+    /**
+     * Black or white, whichever reads better on the palette colour $name
+     * (WCAG relative luminance). Used for the background picker's swatches.
+     */
+    public static function textOn(string $name): string
+    {
+        $hex = self::HEX[$name] ?? '#808080';
+        $rgb = [(int) hexdec(substr($hex, 1, 2)), (int) hexdec(substr($hex, 3, 2)), (int) hexdec(substr($hex, 5, 2))];
+        return self::luminance($rgb) > 0.179 ? '#000000' : '#ffffff';
+    }
+
+    /**
+     * The background a colour's own entry in the text-colour picker sits on,
+     * or '' for none (the theme's). Only the colours that vanish on a dark or
+     * on a light theme get one, so every entry can be read on every theme.
+     */
+    public static function swatchFor(string $name): string
+    {
+        return match ($name) {
+            'black', 'navy', 'purple' => '#d0d0d0',
+            'white', 'silver', 'yellow', 'gold' => '#303030',
+            default => '',
+        };
+    }
+
+    /**
+     * The text-colour picker's entries: each palette colour with the
+     * background it is listed on ({@see swatchFor()}).
+     *
+     * @return list<array{value: string, label: string, swatch: string}>
+     */
+    public static function pickerOptions(): array
+    {
+        $out = [];
+        foreach (self::palette() as $opt) {
+            $out[] = $opt + ['swatch' => self::swatchFor($opt['value'])];
+        }
+        return $out;
+    }
+
+    /**
+     * CSS for the colour pickers (the entry form and the Profile page). In the
+     * open list each colour is written in itself (inline, on the options), and
+     * "Random" carries the rainbow. These rules colour the closed picker too,
+     * after the choice: in the chosen colour, or the rainbow for "Random".
+     * Browsers without :has() show the closed picker in the theme's colours.
+     */
+    public static function pickerCss(): string
+    {
+        $css = '.chat-color-pick option.chat-rainbow, .chat-bg-pick option.chat-rainbow'
+             . ' { background-image: ' . self::RAINBOW . '; background-color: #444; color: #fff; font-weight: bold; }';
+        $css .= ' .chat-color-pick:has(option.chat-rainbow:checked)'
+              . ' { background-image: ' . self::RAINBOW . '; -webkit-background-clip: text; background-clip: text;'
+              . ' color: transparent; font-weight: bold; }';
+        foreach (self::palette() as $opt) {
+            $v    = $opt['value'];
+            $sw   = self::swatchFor($v);
+            $css .= ' .chat-color-pick:has(option[value="' . $v . '"]:checked) { color: ' . $v
+                  . ($sw !== '' ? '; background-color: ' . $sw : '') . '; }';
+            $css .= ' .chat-bg-pick:has(option[value="' . $v . '"]:checked) { background-color: ' . $v
+                  . '; color: ' . self::textOn($v) . '; }';
+        }
+        $css .= ' .chat-bg-pick:has(option.chat-rainbow:checked) { background-image: ' . self::RAINBOW
+              . '; color: #fff; text-shadow: 0 0 2px #000; }';
+        return $css;
     }
 
     /**
@@ -267,9 +418,13 @@ CSS;
      */
     public static function colorStyle(string $color): string
     {
-        if ($color !== '' && preg_match('/^#[0-9a-f]{3,6}$|^[a-z]{1,20}$/i', $color) === 1) {
-            return ' style="color:' . htmlspecialchars($color, ENT_QUOTES, 'UTF-8') . '"';
-        }
-        return '';
+        $safe = self::safeColor($color);
+        return $safe !== '' ? ' style="color:' . htmlspecialchars($safe, ENT_QUOTES, 'UTF-8') . '"' : '';
+    }
+
+    /** $color when it is a #hex or a plain colour name, else ''. */
+    public static function safeColor(string $color): string
+    {
+        return $color !== '' && preg_match('/^#[0-9a-f]{3,6}$|^[a-z]{1,20}$/i', $color) === 1 ? $color : '';
     }
 }

@@ -30,11 +30,16 @@ final class ChatPresenceService
     private const SES_IGNORE  = 'astrx_chat_ignore';
     private const SES_LAYOUT  = 'astrx_chat_layout_alt';
     private const SES_POSTBOX = 'astrx_chat_postbox_multiline';
+    private const SES_DRAFT   = 'astrx_chat_draft';
+
+    /** @var array<string, ?string> each identity's colour, looked up once per request */
+    private array $colors = [];
 
     public function __construct(
         private readonly ChatPresenceRepository $repo,
         private readonly UserSession            $session,
         private readonly ChatConfig             $config,
+        private readonly ChatSettingsService    $settings,
     ) {}
 
     // ── Identity ─────────────────────────────────────────────────────────────
@@ -51,7 +56,7 @@ final class ChatPresenceService
             if ($nick === '') {
                 $nick = 'user';
             }
-            return new ChatIdentity($hex, true, $hex, $nick, null, $this->session->userType()->value);
+            return new ChatIdentity($hex, true, $hex, $nick, $this->colorOf($hex, null), $this->session->userType()->value);
         }
 
         $token = $this->guestToken();
@@ -59,7 +64,32 @@ final class ChatPresenceService
         if ($token === '' || $nick === '') {
             return null;
         }
-        return new ChatIdentity($token, false, null, $nick, $this->guestColor(), UserGroup::GUEST->value);
+        return new ChatIdentity($token, false, null, $nick, $this->colorOf($token, $this->guestColor()), UserGroup::GUEST->value);
+    }
+
+    /**
+     * The colour a participant's messages and name are shown in, or null when
+     * the room does not colour names (allow_user_color off). In order:
+     *   1. the colour they chose on the Profile page;
+     *   2. for a guest, the one picked at the entry form;
+     *   3. the room's default_color;
+     *   4. otherwise a random one, fixed per identity (the same member always
+     *      gets the same colour until they choose another).
+     */
+    private function colorOf(string $ident, ?string $picked): ?string
+    {
+        if (!$this->config->allowUserColor()) {
+            return null;
+        }
+        if (array_key_exists($ident, $this->colors)) {
+            return $this->colors[$ident];
+        }
+        $color = $this->settings->ownTextColor($ident) ?? $picked;
+        if ($color === null || $color === '') {
+            $default = $this->config->defaultColor();
+            $color   = $default !== '' ? $default : ChatStyles::colorFor($ident);
+        }
+        return $this->colors[$ident] = $color;
     }
 
     public function currentIdent(): string
@@ -142,6 +172,36 @@ final class ChatPresenceService
 
     /** @return Result<array<string,mixed>|null> */
     public function presence(string $ident): Result { return $this->repo->find($ident); }
+
+    /**
+     * Bring the roster's colour for this participant up to date, when their
+     * colour changed after they joined (a new choice on the Profile page, or
+     * a row from before members were coloured). $row is their presence row,
+     * or null to look it up.
+     *
+     * @param array<string,mixed>|null $row
+     * @return Result<bool>
+     */
+    public function syncColor(string $ident, ?array $row = null): Result
+    {
+        unset($this->colors[$ident]);
+        $id = $this->identity();
+        if ($id === null || $id->ident !== $ident) {
+            return Result::ok(false);
+        }
+        if ($row === null) {
+            $found = $this->repo->find($ident);
+            $row   = $found->isOk() ? $found->unwrap() : null;
+            if ($row === null) {
+                return Result::ok(false);
+            }
+        }
+        $stored = is_string($row['color'] ?? null) && $row['color'] !== '' ? $row['color'] : null;
+        if ($stored === $id->color) {
+            return Result::ok(false);
+        }
+        return $this->repo->setColor($ident, $id->color);
+    }
 
     // ── Roster ───────────────────────────────────────────────────────────────
 
@@ -284,6 +344,33 @@ final class ChatPresenceService
     public function togglePostbox(): void
     {
         $_SESSION[self::SES_POSTBOX] = $this->postboxMultiline() ? 0 : 1;
+    }
+
+    /**
+     * Hold what was typed in the post box, and to whom, across one redirect:
+     * the post box switching modes shows it again in the other box.
+     */
+    public function keepDraft(string $content, string $to): void
+    {
+        if ($content === '' && $to === '') {
+            unset($_SESSION[self::SES_DRAFT]);
+            return;
+        }
+        $_SESSION[self::SES_DRAFT] = ['content' => $content, 'to' => $to];
+    }
+
+    /**
+     * The draft kept by {@see keepDraft()}, once: it is cleared as it is read.
+     *
+     * @return array{content: string, to: string}
+     */
+    public function takeDraft(): array
+    {
+        $d = $_SESSION[self::SES_DRAFT] ?? null;
+        unset($_SESSION[self::SES_DRAFT]);
+        $content = is_array($d) && is_string($d['content'] ?? null) ? $d['content'] : '';
+        $to      = is_array($d) && is_string($d['to'] ?? null) ? $d['to'] : '';
+        return ['content' => $content, 'to' => $to];
     }
 
     private function onlineCutoff(): string
