@@ -3,7 +3,9 @@ declare(strict_types=1);
 
 namespace AstrX\Chat\Controller;
 
+use AstrX\Auth\Gate;
 use AstrX\Chat\ChatConfig;
+use AstrX\Chat\ChatPermission;
 use AstrX\Chat\ChatPmService;
 use AstrX\Chat\ChatPresenceService;
 use AstrX\Chat\ChatReportService;
@@ -56,6 +58,7 @@ final class ChatStreamController extends AbstractController
         private readonly PrgHandler          $prg,
         private readonly UrlGenerator        $urlGen,
         private readonly Translator          $t,
+        private readonly Gate                $gate,
     ) {
         parent::__construct($collector);
     }
@@ -98,7 +101,7 @@ final class ChatStreamController extends AbstractController
             }
         } elseif ($action === 'report') {
             $id = self::mInt($posted, 'id', 0);
-            if ($id > 0) {
+            if ($id > 0 && $this->gate->can(ChatPermission::REPORT)) {
                 $this->reports->report($id, $this->presence->currentIdent())->drainTo($this->collector);
             }
         }
@@ -148,7 +151,21 @@ final class ChatStreamController extends AbstractController
             $pmRows = $pmResult->isOk() ? $pmResult->unwrap() : [];
         }
 
-        $this->emitDoc($this->renderFeed($publicRows, $pmRows, $showTimestamps, $newestFirst, $tz), $refresh, $personalCss);
+        // Paused: the pane stops refreshing, so it stays where it was scrolled
+        // to (a refresh reloads the frame, and the browser starts it again at
+        // the newest message). Pause/Resume sits in the pane's corner.
+        $held    = self::queryInt($this->request, 'hold', 0) === 1;
+        $holdBar = '<p class="chat-hold">'
+            . '<a href="' . $this->esc($this->streamUrl(!$held)) . '"'
+            . ($held ? ' class="chat-held"' : '') . '>'
+            . $this->esc($this->t->t($held ? 'chat.resume' : 'chat.pause')) . '</a></p>';
+
+        $this->emitDoc(
+            $holdBar . $this->renderFeed($publicRows, $pmRows, $showTimestamps, $newestFirst, $tz),
+            $held ? 0 : $refresh,
+            $personalCss,
+            !$newestFirst,
+        );
     }
 
     /**
@@ -186,6 +203,8 @@ final class ChatStreamController extends AbstractController
         $token        = $this->csrf->generate(self::FORM);
         $deleteLabel  = $this->t->t('chat.delete');
         $reportLabel  = $this->t->t('chat.report');
+        // Report is for those granted chat.report (moderators by default).
+        $canReport    = $this->gate->can(ChatPermission::REPORT);
         $linkProfiles = $this->config->namesLinkToProfile();
         $tsFormat     = $this->config->timestampFormat();
         // A profile by id: /en/profile/uid/<hex> (ProfileController reads both forms).
@@ -292,8 +311,9 @@ final class ChatStreamController extends AbstractController
 
             $attachHtml = $this->attachmentHtml($row['attachment'] ?? null, $fileBase);
 
-            // #132: a Report control on every participant message → moderator queue.
-            $reportHtml =
+            // #132: a Report control on every participant message → moderator
+            // queue, for whoever may report.
+            $reportHtml = !$canReport ? '' :
                 '<form method="post" class="chat-report">'
                 . '<input type="hidden" name="prg_id" value="' . $this->esc($prgId) . '">'
                 . '<input type="hidden" name="_csrf" value="' . $this->esc($token) . '">'
@@ -311,7 +331,7 @@ final class ChatStreamController extends AbstractController
                     . $nameHtml . ' '
                     . '<span class="chat-body"' . $style . '>' . $bodyHtml . '</span>'
                     . ($deleteHtml !== '' ? ' ' . $deleteHtml : '')
-                    . ' ' . $reportHtml
+                    . ($reportHtml !== '' ? ' ' . $reportHtml : '')
                     . $attachHtml
                     . '</li>';
             } else {
@@ -322,7 +342,7 @@ final class ChatStreamController extends AbstractController
                     . '<span class="chat-sep">:</span> '
                     . '<span class="chat-body"' . $style . '>' . $bodyHtml . '</span>'
                     . ($deleteHtml !== '' ? ' ' . $deleteHtml : '')
-                    . ' ' . $reportHtml
+                    . ($reportHtml !== '' ? ' ' . $reportHtml : '')
                     . $attachHtml
                     . '</li>';
             }
@@ -378,20 +398,24 @@ final class ChatStreamController extends AbstractController
         return max($floor, min($ceil, $requested));
     }
 
-    private function streamUrl(): string
+    private function streamUrl(bool $hold = false): string
     {
-        return $this->urlGen->toPage(
-            $this->t->t('WORDING_CHAT_STREAM'),
-            ['refresh' => (string) $this->refreshSecs()],
-        );
+        $params = ['refresh' => (string) $this->refreshSecs()];
+        if ($hold) {
+            $params['hold'] = '1';
+        }
+        return $this->urlGen->toPage($this->t->t('WORDING_CHAT_STREAM'), $params);
     }
 
     /**
      * Emit the auto-refreshing pane: the active theme stylesheet + the chat CSS,
      * with the body wrapped in the theme's own containers so it inherits the
      * theme's colours. Hard-stops (raw-bytes controller).
+     *
+     * $refresh 0 leaves the pane still (paused). $fromBottom, for the oldest-
+     * first order, makes the pane open at its end, where the newest message is.
      */
-    private function emitDoc(string $body, int $refresh, string $personalCss = ''): never
+    private function emitDoc(string $body, int $refresh, string $personalCss = '', bool $fromBottom = false): never
     {
         $title    = $this->esc($this->t->t('chat.messages'));
         $themeCss = $this->themeService->activeStylesheetContent();
@@ -405,10 +429,10 @@ final class ChatStreamController extends AbstractController
         }
 
         echo "<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n"
-            . "<meta http-equiv=\"refresh\" content=\"{$refresh}\">\n"
+            . ($refresh > 0 ? "<meta http-equiv=\"refresh\" content=\"{$refresh}\">\n" : '')
             . "<title>{$title}</title>\n"
             . "<style>\n{$themeCss}\n{$chatCss}\n{$personalCss}\n</style>\n</head>\n"
-            . "<body><div id=\"wrap\"><div id=\"main\">\n{$body}\n</div></div>\n</body>\n</html>";
+            . '<body' . ($fromBottom ? ' class="chat-from-bottom"' : '') . "><div id=\"wrap\"><div id=\"main\">\n{$body}\n</div></div>\n</body>\n</html>";
         exit;
     }
 

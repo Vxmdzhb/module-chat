@@ -114,7 +114,7 @@ final class ChatLoginController extends AbstractController
                 $this->presence->join($identity, ChatPresenceService::STATUS_ACTIVE, $this->request->packedIp())
                     ->drainTo($this->collector);
                 if (!$wasActive) {
-                    $this->chat->postSystem($identity->nick, 'join')->drainTo($this->collector);
+                    $this->chat->postSystem($identity->nick, 'join', $identity->ident)->drainTo($this->collector);
                 }
             }
             Response::redirect($this->urlGen->toPage($this->t->t('WORDING_CHAT')))
@@ -242,7 +242,7 @@ final class ChatLoginController extends AbstractController
         if ($mode === ChatConfig::ACCESS_OPEN || $this->config->waitingRoomSeconds() <= 0) {
             $this->presence->join($identity, ChatPresenceService::STATUS_ACTIVE, $packed)
                 ->drainTo($this->collector);
-            $this->chat->postSystem($nick, 'join')->drainTo($this->collector);
+            $this->chat->postSystem($nick, 'join', $identity->ident)->drainTo($this->collector);
             Response::redirect($this->urlGen->toPage($this->t->t('WORDING_CHAT')))
                 ->send()->drainTo($this->collector);
             exit;

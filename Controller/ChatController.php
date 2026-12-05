@@ -107,7 +107,7 @@ final class ChatController extends AbstractController
         // bounce to the entry page.
         if ($action === 'leave') {
             if ($identity !== null) {
-                $this->chat->postSystem($identity->nick, 'leave')->drainTo($this->collector);
+                $this->chat->postSystem($identity->nick, 'leave', $identity->ident)->drainTo($this->collector);
                 $this->presence->leave($identity->ident)->drainTo($this->collector);
             }
             $this->presence->clearGuest();
@@ -252,7 +252,7 @@ final class ChatController extends AbstractController
             }
             $this->presence->join($identity, ChatPresenceService::STATUS_ACTIVE, $this->request->packedIp())
                 ->drainTo($this->collector);
-            $this->chat->postSystem($identity->nick, 'join')->drainTo($this->collector);
+            $this->chat->postSystem($identity->nick, 'join', $identity->ident)->drainTo($this->collector);
         } else {
             $status = self::mInt($p, 'status', ChatPresenceService::STATUS_WAITING);
 
@@ -278,7 +278,7 @@ final class ChatController extends AbstractController
                 // the full wait has elapsed — there is no way to short-circuit it.
                 if ($wait <= 0 || $waited || !$mandatory) {
                     $this->presence->setActive($identity->ident)->drainTo($this->collector);
-                    $this->chat->postSystem($identity->nick, 'join')->drainTo($this->collector);
+                    $this->chat->postSystem($identity->nick, 'join', $identity->ident)->drainTo($this->collector);
                 } else {
                     $this->redirect($this->waitUrl());
                 }
@@ -312,14 +312,16 @@ final class ChatController extends AbstractController
         // What was typed before the post box changed mode (once; then it's gone).
         $draft = $this->presence->takeDraft();
 
-        // Online users (excluding self) for the PM recipient dropdown.
+        // Online users (excluding self) for the PM recipient dropdown. Staff
+        // can also write to members who are hidden from the roster.
         $pmRecipients = [];
         if ($allowPm) {
-            $onlineResult = $this->presence->onlineUsers();
+            $onlineResult = $this->presence->onlineUsers($this->gate->can(ChatPermission::MODERATE));
             $onlineResult->drainTo($this->collector);
             foreach (($onlineResult->isOk() ? $onlineResult->unwrap() : []) as $u) {
                 $nick = self::mStr($u, 'nick', '');
-                if ($nick !== '' && self::mStr($u, 'ident', '') !== $identity->ident) {
+                if ($nick !== '' && self::mStr($u, 'ident', '') !== $identity->ident
+                    && self::mInt($u, 'status', ChatPresenceService::STATUS_ACTIVE) === ChatPresenceService::STATUS_ACTIVE) {
                     $pmRecipients[] = ['nick' => $nick, 'selected' => $draft['to'] !== '' && $draft['to'] === $nick];
                 }
             }

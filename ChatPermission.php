@@ -23,5 +23,6 @@ enum ChatPermission: string implements Permission
     case DELETE_ANY   = 'chat.delete.any';
     case MODERATE     = 'chat.moderate';
     case PM           = 'chat.pm';
+    case REPORT       = 'chat.report';      // Report a message to the moderators' queue
     case ADMIN_CONFIG = 'admin.config.chat';  // Chat service + rooms
 }

@@ -111,7 +111,9 @@ final class ChatSettingsController extends AbstractController
             self::mBool($posted, 'hide_chatters'),
             self::mBool($posted, 'incognito'),
             $this->resolveTimezone($posted),
-            self::mStr($posted, 'notes', ''),
+            // Notes are a member's: a guest's identity ends with the session,
+            // so a guest has none (and none are kept).
+            $ident->isMember ? self::mStr($posted, 'notes', '') : '',
         )->drainTo($this->collector);
 
         // The roster shows the new colour at once, not only after a rejoin.
@@ -209,7 +211,8 @@ final class ChatSettingsController extends AbstractController
         }
         $this->ctx->set('tz_options',          $tzOptions);
         $this->ctx->set('tz_default_selected', $curTz === '');
-        $this->ctx->set('notes',               is_string($eff['notes'] ?? null) ? (string) $eff['notes'] : '');
+        $this->ctx->set('show_notes',          $ident->isMember);
+        $this->ctx->set('notes',               $ident->isMember && is_string($eff['notes'] ?? null) ? (string) $eff['notes'] : '');
 
         // Read-only identity header.
         $this->ctx->set('posting_as_nick', $ident->nick);

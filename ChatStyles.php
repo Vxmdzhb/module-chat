@@ -327,6 +327,17 @@ ul.chat-messages { list-style: none; margin: 0; padding: 0; line-height: 1.5; }
 .chat-del button:hover, .chat-report button:hover, .chat-mod-actions button:hover { text-decoration: underline; }
 .chat-empty { padding: 6px 3px; font-style: italic; }
 
+/* Pause/Resume, in the stream pane's top corner whatever its scroll. */
+.chat-hold { position: fixed; top: 0; right: 0; margin: 0; padding: 2px 6px; z-index: 2; }
+.chat-hold a { text-decoration: underline; }
+.chat-hold a.chat-held { font-weight: bold; }
+#main > .chat-hold { background: inherit; }
+/* Oldest first: the pane scrolls from its end, so each refresh opens it on the
+   newest message instead of the oldest. */
+body.chat-from-bottom, body.chat-from-bottom #wrap { height: 100%; }
+html:has(body.chat-from-bottom) { height: 100%; }
+body.chat-from-bottom #wrap { display: flex; flex-direction: column-reverse; overflow-y: auto; }
+
 /* admin public notes / greeting board pinned above the stream */
 .chat-greeting { margin: 0 0 8px; padding: 6px 10px; border: 1px solid currentColor; border-left-width: 3px; line-height: 1.5; }
 .chat-greeting a { word-break: break-all; }
@@ -349,6 +360,8 @@ ul.chat-messages { list-style: none; margin: 0; padding: 0; line-height: 1.5; }
 .chat-roster-head { font-weight: bold; text-transform: uppercase; letter-spacing: 1px; margin: 0 0 5px; }
 ul.chat-users-list { list-style: none; margin: 0; padding: 0; line-height: 1.5; }
 .chat-users-list li { padding: 2px 0; border-bottom: 1px solid currentColor; }
+.chat-comings { margin-top: 12px; }
+ul.chat-comings-list { list-style: none; margin: 0; padding: 0; line-height: 1.4; }
 .chat-role { margin-left: 3px; }
 .chat-mod-actions { display: block; margin: 2px 0 3px; }
 .chat-mod-actions form { display: inline; margin-right: 4px; }

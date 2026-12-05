@@ -119,6 +119,24 @@ final class ChatService
         return Result::ok($enriched);
     }
 
+    /**
+     * Who came and went lately, newest first (empty when join/leave lines are
+     * off). The roster frame shows them, apart from the messages.
+     *
+     * @return Result<list<array{nick: string, event: string, ts: int}>>
+     */
+    public function comingsAndGoings(int $limit = 10): Result
+    {
+        if (!$this->config->announceJoinLeave()) {
+            return Result::ok([]);
+        }
+        $roomId = $this->roomId();
+        if ($roomId <= 0) {
+            return Result::ok([]);
+        }
+        return $this->repo->fetchComingsAndGoings($roomId, max(1, $limit));
+    }
+
     // -------------------------------------------------------------------------
     // Posting
     // -------------------------------------------------------------------------
@@ -270,13 +288,18 @@ final class ChatService
     /**
      * Insert a join/leave system line. $event is a token ('join' | 'leave') that
      * the stream renders in each viewer's own language — nothing user-authored is
-     * stored, so it is i18n-safe. No-op when announce_join_leave is off.
+     * stored, so it is i18n-safe. No-op when announce_join_leave is off, and for
+     * someone hidden from the roster (pass their `$ident`): the line would tell
+     * everyone what the roster keeps quiet.
      *
      * @return Result<int>
      */
-    public function postSystem(string $nick, string $event): Result
+    public function postSystem(string $nick, string $event, ?string $ident = null): Result
     {
         if (!$this->config->announceJoinLeave()) {
+            return Result::ok(0);
+        }
+        if ($ident !== null && $this->presence->isHidden($ident)) {
             return Result::ok(0);
         }
         return $this->insertSystem($nick, $event);

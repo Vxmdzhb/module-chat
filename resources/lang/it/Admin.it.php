@@ -37,7 +37,7 @@ return [
     'admin.config.chat.field.disabled_message'        => 'Messaggio mostrato quando la chat è disattivata',
     'admin.config.chat.field.guest_access_mode'       => 'Accesso ospiti',
     'admin.config.chat.field.approval_fallback_waiting' => 'Approvazione: usa la sala d\'attesa quando nessun moderatore è online',
-    'admin.config.chat.field.announce_join_leave'     => 'Annuncia entrate / uscite',
+    'admin.config.chat.field.announce_join_leave'     => 'Mostra chi è entrato e uscito (accanto a chi è in linea)',
     'admin.config.chat.field.announce_mod_actions'    => 'Annuncia espulsioni / ban / purghe',
     'admin.config.chat.field.image_embed'             => 'Incorpora i link delle immagini',
     'admin.config.chat.field.waiting_room_seconds'    => 'Secondi sala d\'attesa (0 = disattivata)',

@@ -203,10 +203,17 @@ final class ChatPresenceService
         return $this->repo->setColor($ident, $id->color);
     }
 
+    /** Whether `$ident` chose to be hidden from the roster (incognito). */
+    public function isHidden(string $ident): bool
+    {
+        return $this->settings->effective($ident)['incognito'];
+    }
+
     // ── Roster ───────────────────────────────────────────────────────────────
 
     /**
-     * @param bool $includeHidden staff pass true to also see incognito users
+     * @param bool $includeHidden staff pass true to also see incognito members
+     *                            and guests still in the waiting room
      * @return Result<list<array<string,mixed>>>
      */
     public function onlineUsers(bool $includeHidden = false): Result

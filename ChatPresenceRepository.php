@@ -92,16 +92,19 @@ final class ChatPresenceRepository
     public function online(string $cutoff, bool $includeHidden = false): Result
     {
         try {
-            // Incognito users are excluded for everyone EXCEPT staff (who pass
-            // includeHidden=true) so moderators can still see and act on them.
-            $hide = $includeHidden ? '' : ' AND COALESCE(s.incognito, 0) = 0';
+            // Incognito users, and guests still in the waiting room, are left
+            // out for everyone EXCEPT staff (who pass includeHidden=true), so
+            // moderators see everyone in the room and can act on them.
+            $hide = $includeHidden
+                ? ' AND p.status IN (' . ChatPresenceService::STATUS_ACTIVE . ', ' . ChatPresenceService::STATUS_WAITING . ')'
+                : ' AND p.status = ' . ChatPresenceService::STATUS_ACTIVE . ' AND COALESCE(s.incognito, 0) = 0';
             $stmt = $this->pdo->prepare(
                 'SELECT p.ident, p.is_member, LOWER(HEX(p.user_id)) AS user_id, p.nick, p.color, p.role, p.status,
                         UNIX_TIMESTAMP(p.last_seen) AS last_ts, COALESCE(s.incognito, 0) AS incognito
                    FROM chat_presence p
                    LEFT JOIN chat_settings s ON s.ident = p.ident
-                  WHERE p.status = 1 AND p.last_seen > :cutoff' . $hide . '
-                  ORDER BY p.role DESC, p.nick ASC'
+                  WHERE p.last_seen > :cutoff' . $hide . '
+                  ORDER BY p.status DESC, p.role DESC, p.nick ASC'
             );
             $stmt->execute([':cutoff' => $cutoff]);
             /** @var list<array<string,mixed>> $rows */

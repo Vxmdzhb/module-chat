@@ -102,10 +102,12 @@
             </label>
         </p>
 
+        {{#show_notes}}
         <h3>{{section_notes}}</h3>
         <p class="chat-set-row">
             <textarea name="notes" id="chat_notes" rows="4" cols="48" class="input" placeholder="{{label_notes}}">{{notes}}</textarea>
         </p>
+        {{/show_notes}}
 
         <p class="chat-set-row">
             <input type="submit" class="input" value="{{label_submit}}">

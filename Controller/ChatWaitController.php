@@ -90,7 +90,7 @@ final class ChatWaitController extends AbstractController
         // Waited long enough → promote to ACTIVE and hand off to the shell.
         if ($since >= $waitSeconds) {
             $this->presence->setActive($identity->ident)->drainTo($this->collector);
-            $this->chat->postSystem($identity->nick, 'join')->drainTo($this->collector);
+            $this->chat->postSystem($identity->nick, 'join', $identity->ident)->drainTo($this->collector);
             $this->redirect($chatUrl);
         }
 

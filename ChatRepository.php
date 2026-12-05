@@ -63,6 +63,7 @@ final class ChatRepository
                             u.avatar AS user_has_avatar
                        FROM chat_message m LEFT JOIN user u ON u.id = m.user_id
                       WHERE m.room_id = :room AND (m.expires_at IS NULL OR m.expires_at > NOW())
+                        AND NOT (m.type = 'system' AND m.content IN ('join', 'leave'))
                       ORDER BY m.id DESC LIMIT :lim
                  ) sub ORDER BY sub.id ASC"
             );
@@ -72,6 +73,42 @@ final class ChatRepository
             /** @var list<array<string,mixed>> $rows */ $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
             return Result::ok($rows);
+        } catch (PDOException $e) {
+            return $this->err($e);
+        }
+    }
+
+    /**
+     * The latest joins and leaves, newest first: shown beside the roster, not
+     * among the messages, and not counted in the messages shown.
+     *
+     * @return Result<list<array{nick: string, event: string, ts: int}>>
+     */
+    public function fetchComingsAndGoings(int $roomId, int $limit): Result
+    {
+        try {
+            $stmt = $this->pdo->prepare(
+                "SELECT m.nick, m.content AS event, UNIX_TIMESTAMP(m.created_at) AS ts
+                   FROM chat_message m
+                  WHERE m.room_id = :room AND m.type = 'system' AND m.content IN ('join', 'leave')
+                    AND (m.expires_at IS NULL OR m.expires_at > NOW())
+                  ORDER BY m.id DESC LIMIT :lim"
+            );
+            $stmt->bindValue(':room', $roomId, PDO::PARAM_INT);
+            $stmt->bindValue(':lim',  $limit,  PDO::PARAM_INT);
+            $stmt->execute();
+            $out = [];
+            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
+                if (!is_array($r)) {
+                    continue;
+                }
+                $out[] = [
+                    'nick'  => is_scalar($r['nick'] ?? null) ? (string) $r['nick'] : '',
+                    'event' => ($r['event'] ?? '') === 'leave' ? 'leave' : 'join',
+                    'ts'    => is_numeric($r['ts'] ?? null) ? (int) $r['ts'] : 0,
+                ];
+            }
+            return Result::ok($out);
         } catch (PDOException $e) {
             return $this->err($e);
         }

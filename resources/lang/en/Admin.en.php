@@ -37,7 +37,7 @@ return [
     'admin.config.chat.field.disabled_message'        => 'Message shown when chat is disabled',
     'admin.config.chat.field.guest_access_mode'       => 'Guest access',
     'admin.config.chat.field.approval_fallback_waiting' => 'Approval: use the waiting room when no moderator is online',
-    'admin.config.chat.field.announce_join_leave'     => 'Announce joins / leaves',
+    'admin.config.chat.field.announce_join_leave'     => 'Show who joined and left (beside the list of who is online)',
     'admin.config.chat.field.announce_mod_actions'    => 'Announce kicks / bans / purges',
     'admin.config.chat.field.image_embed'             => 'Embed image links inline',
     'admin.config.chat.field.waiting_room_seconds'    => 'Waiting room seconds (0 = off)',

@@ -7,6 +7,7 @@ use AstrX\Auth\Gate;
 use AstrX\Chat\ChatConfig;
 use AstrX\Chat\ChatModerationService;
 use AstrX\Chat\ChatPresenceService;
+use AstrX\Chat\ChatService;
 use AstrX\Chat\ChatSettingsService;
 use AstrX\Chat\ChatStyles;
 use AstrX\Csrf\CsrfHandler;
@@ -54,6 +55,7 @@ final class ChatUsersController extends AbstractController
         DiagnosticsCollector                   $collector,
         private readonly Request               $request,
         private readonly ChatPresenceService   $presence,
+        private readonly ChatService           $chat,
         private readonly ChatModerationService $mod,
         private readonly ChatConfig            $config,
         private readonly ChatSettingsService   $settings,
@@ -190,7 +192,56 @@ final class ChatUsersController extends AbstractController
             is_string($eff['bg_color'] ?? null) ? (string) $eff['bg_color'] : '',
         );
 
-        $this->emitDoc($pendingHtml . $this->renderRoster($users, $identity->ident), $refresh, $personalCss);
+        $tz = is_string($eff['timezone'] ?? null) ? (string) $eff['timezone'] : '';
+        $this->emitDoc(
+            $pendingHtml . $this->renderRoster($users, $identity->ident) . $this->renderComingsAndGoings($tz),
+            $refresh,
+            $personalCss,
+        );
+    }
+
+    /**
+     * Who joined and left lately, newest first, under the roster: kept out of
+     * the messages, where they crowded out what people said.
+     */
+    private function renderComingsAndGoings(string $tz): string
+    {
+        $r = $this->chat->comingsAndGoings(10);
+        $r->drainTo($this->collector);
+        $events  = $r->isOk() ? $r->unwrap() : [];
+        $ignored = $this->presence->ignoredNicks();
+        $items   = '';
+        foreach ($events as $e) {
+            if ($e['nick'] === '' || in_array(strtolower($e['nick']), $ignored, true)) {
+                continue;
+            }
+            $time = '';
+            if ($e['ts'] > 0) {
+                $time = '<span class="chat-time">' . $this->esc($this->fmtTime($e['ts'], $this->config->timestampFormat(), $tz)) . '</span> ';
+            }
+            $items .= '<li>' . $time
+                . '<span class="chat-user">' . $this->esc($e['nick']) . '</span> '
+                . $this->esc($this->t->t($e['event'] === 'leave' ? 'chat.sys.leave' : 'chat.sys.join'))
+                . '</li>';
+        }
+        if ($items === '') {
+            return '';
+        }
+        return '<div class="chat-comings"><p class="chat-roster-head">'
+            . $this->esc($this->t->t('chat.comings_heading')) . '</p>'
+            . '<ul class="chat-comings-list">' . $items . '</ul></div>';
+    }
+
+    private function fmtTime(int $ts, string $fmt, string $tz): string
+    {
+        if ($tz !== '' && ChatStyles::isValidTimezone($tz)) {
+            try {
+                return (new \DateTimeImmutable('@' . $ts))->setTimezone(new \DateTimeZone($tz))->format($fmt);
+            } catch (\Exception) {
+                // fall through to server-local formatting
+            }
+        }
+        return date($fmt, $ts);
     }
 
     /**
@@ -210,8 +261,30 @@ final class ChatUsersController extends AbstractController
         $prgId = $this->prg->createId($this->usersUrl());
         $token = $this->csrf->generate(self::FORM);
 
+        // Staff see everyone, with those others don't see marked: members who
+        // chose to be hidden, and guests still in the waiting room.
+        $hiddenTag  = $this->t->t('chat.tag_hidden');
+        $waitingTag = $this->t->t('chat.tag_waiting');
+        $nHidden    = 0;
+        $nWaiting   = 0;
+        foreach ($users as $u) {
+            if (self::mInt($u, 'status', ChatPresenceService::STATUS_ACTIVE) === ChatPresenceService::STATUS_WAITING) {
+                $nWaiting++;
+            } elseif (self::mBool($u, 'incognito')) {
+                $nHidden++;
+            }
+        }
+        $extra = [];
+        if ($nHidden > 0) {
+            $extra[] = $nHidden . ' ' . $hiddenTag;
+        }
+        if ($nWaiting > 0) {
+            $extra[] = $nWaiting . ' ' . $waitingTag;
+        }
         $out = '<p class="chat-roster-head">' . $this->esc($this->t->t('chat.online'))
-            . ': ' . count($users) . '</p>';
+            . ': ' . (count($users) - $nWaiting)
+            . ($extra !== [] ? ' <span class="chat-roster-extra">(' . $this->esc(implode(', ', $extra)) . ')</span>' : '')
+            . '</p>';
         $out .= '<ul class="chat-users-list">';
 
         foreach ($users as $u) {
@@ -230,10 +303,15 @@ final class ChatUsersController extends AbstractController
             );
 
             $roleHtml = '';
+            if (self::mInt($u, 'status', ChatPresenceService::STATUS_ACTIVE) === ChatPresenceService::STATUS_WAITING) {
+                $roleHtml .= ' <span class="chat-role chat-tag-waiting">' . $this->esc($waitingTag) . '</span>';
+            } elseif (self::mBool($u, 'incognito')) {
+                $roleHtml .= ' <span class="chat-role chat-tag-hidden">' . $this->esc($hiddenTag) . '</span>';
+            }
             if ($role === UserGroup::ADMIN->value) {
-                $roleHtml = ' <span class="chat-role chat-admin">' . $this->esc($adminTag) . '</span>';
+                $roleHtml .= ' <span class="chat-role chat-admin">' . $this->esc($adminTag) . '</span>';
             } elseif ($role === UserGroup::MOD->value) {
-                $roleHtml = ' <span class="chat-role chat-mod">' . $this->esc($modTag) . '</span>';
+                $roleHtml .= ' <span class="chat-role chat-mod">' . $this->esc($modTag) . '</span>';
             }
 
             // Personal ignore toggle — shown for everyone (not just moderators),

@@ -175,7 +175,7 @@ final class ChatModerationService
         $nick = $p !== null && is_scalar($p['nick'] ?? null) ? (string) $p['nick'] : '';
         $r    = $this->presence->setActive($ident);
         if ($r->isOk() && $r->unwrap() === true && $nick !== '') {
-            $this->announce->postSystem($nick, 'join');
+            $this->announce->postSystem($nick, 'join', $ident);
         }
         return $r;
     }
