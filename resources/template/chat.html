@@ -36,7 +36,7 @@
             <input type="hidden" name="action" value="leave">
             <input type="submit" class="input" value="{{chat_leave}}">
         </form>
-        {{#has_unread_pm}}<span class="chat-pm-badge">{{chat_unread_pm}}: {{unread_pm}}</span>{{/has_unread_pm}}
+        {{#has_unread_pm}}<span class="chat-pm-badge">{{unread_pm_text}}</span>{{/has_unread_pm}}
     </div>
 
     {{#is_mod}}
@@ -73,6 +73,7 @@
             <label for="chat_to">{{chat_send_to}}:</label>
             <select name="to" id="chat_to" class="input">
                 <option value="">{{chat_to_everyone}}</option>
+                {{#audiences}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/audiences}}
                 {{#pm_recipients}}<option value="{{nick}}"{{#selected}} selected{{/selected}}>{{nick}}</option>{{/pm_recipients}}
             </select>
         </p>

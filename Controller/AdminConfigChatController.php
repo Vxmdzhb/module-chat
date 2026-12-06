@@ -170,6 +170,7 @@ final class AdminConfigChatController extends AbstractController
             'allow_pm'                => self::mBool($p, 'allow_pm'),
             'pm_retention_minutes'    => self::mInt($p, 'pm_retention_minutes', 0),
             'disable_guest_pm'        => self::mBool($p, 'disable_guest_pm'),
+            'staff_unignorable'       => self::mBool($p, 'staff_unignorable'),
             // ── Word censor ─────────────────────────────────────────────────
             'censor_words'            => self::parseCensorWords(self::mStr($p, 'censor_words', '')),
             'censor_mode'             => self::mStr($p, 'censor_mode', 'replace') === 'block' ? 'block' : 'replace',
@@ -196,8 +197,10 @@ final class AdminConfigChatController extends AbstractController
             'hide_reload_button'      => self::mBool($p, 'hide_reload_button'),
             'hide_rearrange_button'   => self::mBool($p, 'hide_rearrange_button'),
             // ── Attachments (Phase 5) ───────────────────────────────────────
-            'uploads_enabled'         => self::mBool($p, 'uploads_enabled'),
-            'uploads_guests'          => self::mBool($p, 'uploads_guests'),
+            // One choice on the page, three keys in the file.
+            'uploads_enabled'         => self::mStr($p, 'uploads_who', 'off') !== 'off',
+            'uploads_guests'          => self::mStr($p, 'uploads_who', 'off') === 'everyone',
+            'uploads_staff_only'      => self::mStr($p, 'uploads_who', 'off') === 'staff',
             'upload_max_kb'           => self::mInt($p, 'upload_max_kb', 2048),
             'upload_max_dimension'    => self::mInt($p, 'upload_max_dimension', 1600),
             'upload_types'            => self::mStr($p, 'upload_types', 'jpg,jpeg,png,gif,webp'),
@@ -250,6 +253,7 @@ final class AdminConfigChatController extends AbstractController
         $this->ctx->set('cfg_allow_pm',                $c->allowPm());
         $this->ctx->set('cfg_show_timestamps_default', $c->showTimestampsDefault());
         $this->ctx->set('cfg_disable_guest_pm',        $c->disableGuestPm());
+        $this->ctx->set('cfg_staff_unignorable',       $c->staffUnignorable());
         $this->ctx->set('cfg_hide_help_button',        $c->hideHelpButton());
         $this->ctx->set('cfg_hide_profile_button',     $c->hideProfileButton());
         $this->ctx->set('cfg_hide_notes_button',       $c->hideNotesButton());
@@ -306,8 +310,11 @@ final class AdminConfigChatController extends AbstractController
         $this->ctx->set('cfg_access_members_selected',  $gm === ChatConfig::ACCESS_MEMBERS_ONLY);
 
         // ── Attachments (Phase 5) ────────────────────────────────────────────
-        $this->ctx->set('cfg_uploads_enabled',      $c->uploadsEnabled());
-        $this->ctx->set('cfg_uploads_guests',       $c->uploadsGuests());
+        $uploadsWho = $c->uploadsWho();
+        $this->ctx->set('opt_uploads_who', array_map(fn (string $v): array => [
+            'value' => $v, 'label' => $this->t->t('admin.config.chat.uploads_who.' . $v), 'selected' => $v === $uploadsWho,
+        ], ['off', 'staff', 'members', 'everyone']));
+        $this->ctx->set('cfg_upload_key_set',       $c->uploadKey() !== null);
         $this->ctx->set('cfg_upload_max_kb',        $c->uploadMaxKb());
         $this->ctx->set('cfg_upload_max_dimension', $c->uploadMaxDimension());
         $this->ctx->set('cfg_upload_types',         $c->uploadTypesRaw());
@@ -388,9 +395,12 @@ final class AdminConfigChatController extends AbstractController
         $this->ctx->set('label_default_font_family',     $this->t->t('admin.config.chat.field.default_font_family'));
         $this->ctx->set('label_default_timezone',        $this->t->t('admin.config.chat.field.default_timezone'));
         $this->ctx->set('label_disable_guest_pm',        $this->t->t('admin.config.chat.field.disable_guest_pm'));
+        $this->ctx->set('label_staff_unignorable',       $this->t->t('admin.config.chat.field.staff_unignorable'));
         $this->ctx->set('label_kick_penalty_minutes',    $this->t->t('admin.config.chat.field.kick_penalty_minutes'));
-        $this->ctx->set('label_uploads_enabled',         $this->t->t('admin.config.chat.field.uploads_enabled'));
-        $this->ctx->set('label_uploads_guests',          $this->t->t('admin.config.chat.field.uploads_guests'));
+        $this->ctx->set('label_uploads_who',             $this->t->t('admin.config.chat.field.uploads_who'));
+        $this->ctx->set('label_upload_key',              $this->t->t('admin.config.chat.field.upload_key'));
+        $this->ctx->set('label_upload_key_set',          $this->t->t('admin.config.chat.upload_key_set'));
+        $this->ctx->set('label_upload_key_unset',        $this->t->t('admin.config.chat.upload_key_unset'));
         $this->ctx->set('label_upload_max_kb',           $this->t->t('admin.config.chat.field.upload_max_kb'));
         $this->ctx->set('label_upload_max_dimension',    $this->t->t('admin.config.chat.field.upload_max_dimension'));
         $this->ctx->set('label_upload_types',            $this->t->t('admin.config.chat.field.upload_types'));

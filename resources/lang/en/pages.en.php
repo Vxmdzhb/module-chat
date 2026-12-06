@@ -15,6 +15,9 @@ return [
     'WORDING_CHAT_HELP'         => 'chat-help',
     'WORDING_CHAT_ADMIN'        => 'chat-admin',
     'WORDING_CHAT_FILE'         => 'chat-file',
+    'WORDING_CHAT_API'          => 'chat-api',
+    'WORDING_CHAT_API.title'    => 'Chat API',
+    'WORDING_CHAT_API.description' => 'Read and write in the chat with a token, for bots and apps.',
 
     // Bot-trap honeypot. WORDING_TRAP is a template=0 raw-controller page (its
     // title/description are never rendered — the controller emits its own maze

@@ -110,7 +110,12 @@ final class ChatUsersController extends AbstractController
         // participant may hide another participant's messages for themselves. It
         // is keyed by nick and needs no elevated permission.
         if ($action === 'ignore') {
-            $this->presence->toggleIgnore(self::mStr($posted, 'nick', ''));
+            $nick = self::mStr($posted, 'nick', '');
+            // Where staff cannot be ignored, only an old ignore can be undone.
+            if (!$this->presence->isIgnored($nick) && $this->config->staffUnignorable() && $this->isStaffNick($nick)) {
+                return;
+            }
+            $this->presence->toggleIgnore($nick);
             return;
         }
 
@@ -317,7 +322,9 @@ final class ChatUsersController extends AbstractController
             // Personal ignore toggle — shown for everyone (not just moderators),
             // for every roster row except the viewer's own.
             $ignoreForm = '';
-            if ($ident !== '' && $ident !== $viewerIdent) {
+            $staffRow   = $role === UserGroup::ADMIN->value || $role === UserGroup::MOD->value;
+            if ($ident !== '' && $ident !== $viewerIdent
+                && !($staffRow && $this->config->staffUnignorable() && !$this->presence->isIgnored(self::mStr($u, 'nick', '')))) {
                 $nick    = self::mStr($u, 'nick', '');
                 $label   = $this->presence->isIgnored($nick)
                     ? $this->t->t('chat.unignore')
@@ -504,4 +511,14 @@ final class ChatUsersController extends AbstractController
     {
         return htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     }
+
+    /** Whether someone in the roster by that nick is a moderator or an admin. */
+    private function isStaffNick(string $nick): bool
+    {
+        $r = $this->presence->findByNick($nick);
+        $p = $r->isOk() ? $r->unwrap() : null;
+        $role = is_array($p) ? self::mInt($p, 'role', UserGroup::GUEST->value) : UserGroup::GUEST->value;
+        return $role === UserGroup::ADMIN->value || $role === UserGroup::MOD->value;
+    }
+
 }

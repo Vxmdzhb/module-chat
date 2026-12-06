@@ -97,4 +97,13 @@ return [
     'admin.retention.label.chat_report'  => 'Segnalazioni chat',
     'admin.retention.label.chat_message' => 'Messaggi chat',
     'admin.retention.label.chat_pm'      => 'Messaggi privati',
+    'admin.config.chat.field.uploads_who' => 'Chi può allegare immagini',
+    'admin.config.chat.uploads_who.off' => 'nessuno',
+    'admin.config.chat.uploads_who.staff' => 'solo lo staff',
+    'admin.config.chat.uploads_who.members' => 'i membri',
+    'admin.config.chat.uploads_who.everyone' => 'tutti, anche gli ospiti',
+    'admin.config.chat.field.upload_key' => 'Immagini cifrate su disco',
+    'admin.config.chat.upload_key_set' => 'sì: gli allegati sono cifrati con la chiave (upload_key nel file di configurazione della chat)',
+    'admin.config.chat.upload_key_unset' => 'no: imposta upload_key (64 caratteri esadecimali) nel file di configurazione della chat per cifrare i nuovi allegati',
+    'admin.config.chat.field.staff_unignorable' => 'Nessuno può ignorare moderatori e amministratori',
 ];

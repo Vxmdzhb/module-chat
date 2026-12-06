@@ -27,6 +27,7 @@ final class ChatModule implements Module
                 'admin_chat_filters' => \AstrX\Chat\Controller\AdminChatFiltersController::class,
                 'admin_config_chat' => \AstrX\Chat\Controller\AdminConfigChatController::class,
                 'chat_admin' => \AstrX\Chat\Controller\ChatAdminController::class,
+                'chat_api' => \AstrX\Chat\Controller\ChatApiController::class,
                 'chat' => \AstrX\Chat\Controller\ChatController::class,
                 'chat_file' => \AstrX\Chat\Controller\ChatFileController::class,
                 'chat_help' => \AstrX\Chat\Controller\ChatHelpController::class,

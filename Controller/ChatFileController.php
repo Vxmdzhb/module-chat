@@ -5,6 +5,7 @@ namespace AstrX\Chat\Controller;
 
 use AstrX\Auth\Gate;
 use AstrX\Chat\ChatAttachmentRepository;
+use AstrX\Chat\ChatAttachmentService;
 use AstrX\Chat\ChatConfig;
 use AstrX\Http\Request;
 use AstrX\Result\DiagnosticsCollector;
@@ -71,12 +72,28 @@ final class ChatFileController extends AbstractController
             return $this->notFound();
         }
 
+        // A sealed file (Chat → upload_key) is opened here; without the key,
+        // or if it was altered, there is nothing to show.
+        $plain = null;
+        if (self::mInt($row, 'encrypted', 0) === 1) {
+            $key    = $this->config->uploadKey();
+            $sealed = @file_get_contents($path);
+            $plain  = ($key === null || !is_string($sealed)) ? null : ChatAttachmentService::open($sealed, $key);
+            if ($plain === null) {
+                return $this->notFound();
+            }
+        }
+
         header('Content-Type: ' . $mime);
         header('X-Content-Type-Options: nosniff');
         header('Referrer-Policy: no-referrer');
         header('Cache-Control: private, max-age=86400');
         header('Content-Disposition: inline');
-        readfile($path);
+        if ($plain !== null) {
+            echo $plain;
+        } else {
+            readfile($path);
+        }
         exit;
     }
 }

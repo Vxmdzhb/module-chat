@@ -91,12 +91,40 @@ final class ChatService
         $roomId = $this->int($room, 'id', 0);
 
         $this->repo->gcExpired();
-        $result = $this->repo->fetchMessages($roomId, $limit ?? $this->config->messagesShown());
+        $result = $this->repo->fetchMessages($roomId, $limit ?? $this->config->messagesShown(), $this->audienceCap());
         if (!$result->isOk()) {
             return $result;
         }
-        /** @var list<array<string,mixed>> $rows */
-        $rows   = $result->unwrap();
+        return Result::ok($this->enrich($result->unwrap()));
+    }
+
+    /**
+     * Messages after id `$afterId`, oldest first, enriched as messages() does
+     * (the chat's API: what a bot has not seen yet).
+     *
+     * @return Result<list<array<string,mixed>>>
+     */
+    public function messagesAfter(int $afterId, int $limit): Result
+    {
+        $roomId = $this->roomId();
+        if ($roomId <= 0) {
+            return Result::ok([]);
+        }
+        $result = $this->repo->fetchMessagesAfter($roomId, max(0, $afterId), max(1, $limit), $this->audienceCap());
+        if (!$result->isOk()) {
+            return $result;
+        }
+        return Result::ok($this->enrich($result->unwrap()));
+    }
+
+    /**
+     * Each row with a rendered `html`, an `is_member` flag and its attachment.
+     *
+     * @param list<array<string,mixed>> $rows
+     * @return list<array<string,mixed>>
+     */
+    private function enrich(array $rows): array
+    {
         $bbcode = $this->config->bbcodeEnabled();
         $links  = $this->config->linkConversion();
 
@@ -116,7 +144,16 @@ final class ChatService
         foreach ($enriched as $k => $row) {
             $enriched[$k]['attachment'] = $attachMap[$this->int($row, 'id', 0)] ?? null;
         }
-        return Result::ok($enriched);
+        return $enriched;
+    }
+
+    /**
+     * The highest audience the viewer reads: staff everything, members the
+     * members' messages too, guests only what is for everyone.
+     */
+    public function audienceCap(): int
+    {
+        return ChatAudience::capOf($this->session->isLoggedIn(), $this->gate->can(ChatPermission::MODERATE));
     }
 
     /**
@@ -147,9 +184,15 @@ final class ChatService
      *
      * @return Result<int> new message id
      */
-    public function post(ChatIdentity $identity, string $content, ?string $packedIp, ?UploadedFile $attachment = null): Result
-    {
+    public function post(
+        ChatIdentity $identity, string $content, ?string $packedIp, ?UploadedFile $attachment = null,
+        int $audience = ChatAudience::EVERYONE,
+    ): Result {
         if ($this->gate->cannot(ChatPermission::POST)) {
+            return $this->opErr('gate_denied');
+        }
+        // Members only / staff only: nobody writes to an audience they are not in.
+        if ($audience < ChatAudience::EVERYONE || $audience > ChatAudience::capOf($identity->isMember, $this->gate->can(ChatPermission::MODERATE))) {
             return $this->opErr('gate_denied');
         }
         if (!$identity->isMember && !$this->config->guestPosting()) {
@@ -258,7 +301,7 @@ final class ChatService
         // so a bad upload rejects the post without leaving a message behind.
         $attachMeta = null;
         if ($attachment !== null) {
-            if (!$this->attachments->mayUpload($identity->isMember)) {
+            if (!$this->attachments->mayUpload($identity->isMember, $this->gate->can(ChatPermission::MODERATE))) {
                 return $this->opErr('upload_disabled');
             }
             $storeResult = $this->attachments->store($attachment);
@@ -269,7 +312,7 @@ final class ChatService
         }
 
         $expiresAt    = ChatConfig::expiresAt($this->config->retentionMinutes());
-        $createResult = $this->repo->create($roomId, $hexUserId, $nick, $color, $content, $expiresAt, $storeIp, $type);
+        $createResult = $this->repo->create($roomId, $hexUserId, $nick, $color, $content, $expiresAt, $storeIp, $type, $audience);
 
         if ($attachMeta !== null) {
             if ($createResult->isOk()) {

@@ -58,6 +58,11 @@ final class ChatPmRepository
                 'SELECT LOWER(HEX(id)) AS ident, COALESCE(display_name, username) AS nick
                    FROM `user`
                   WHERE (username = :n1 OR display_name = :n2) AND verified = 1 AND deleted = 0
+                    AND (deletion_mode IS NULL OR deletion_mode = \'none\')
+                    AND NOT EXISTS (
+                        SELECT 1 FROM `banlist_user` bu JOIN `banlist` b ON b.`id` = bu.`ban_id`
+                         WHERE bu.`user_id` = `user`.`id` AND b.`active` = 1
+                           AND (b.`end` IS NULL OR b.`end` > NOW()))
                   LIMIT 1'
             );
             $stmt->execute([':n1' => $name, ':n2' => $name]);
@@ -126,6 +131,18 @@ final class ChatPmRepository
         try {
             $stmt = $this->pdo->prepare(
                 'SELECT COUNT(*) FROM chat_pm WHERE to_ident = :id AND read_at IS NULL AND (expires_at IS NULL OR expires_at > NOW())'
+            );
+            $stmt->execute([':id' => $ident]);
+            return Result::ok((int) $stmt->fetchColumn());
+        } catch (PDOException $e) { return $this->err($e); }
+    }
+
+    /** @return Result<int> how many private messages $ident has received (and kept) */
+    public function receivedCount(string $ident): Result
+    {
+        try {
+            $stmt = $this->pdo->prepare(
+                'SELECT COUNT(*) FROM chat_pm WHERE to_ident = :id AND (expires_at IS NULL OR expires_at > NOW())'
             );
             $stmt->execute([':id' => $ident]);
             return Result::ok((int) $stmt->fetchColumn());

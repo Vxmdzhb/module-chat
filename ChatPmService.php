@@ -30,6 +30,7 @@ final class ChatPmService
         private readonly WordCensor          $censor,
         private readonly ChatConfig          $config,
         private readonly ChatRepository      $chatRepo,
+        private readonly ChatSettingsService $settings,
     ) {}
 
     /** @return Result<int> */
@@ -92,6 +93,10 @@ final class ChatPmService
         if ($toIdent === '' || $toIdent === $from->ident) {
             return $this->err('pm_target');
         }
+        // The recipient decides who may write to them (staff always may).
+        if (!$this->settings->acceptsPmFrom($toIdent, $from->isMember, $this->gate->can(ChatPermission::MODERATE))) {
+            return $this->err('pm_refused');
+        }
 
         $censored = $this->censor->apply($content);
         if ($censored['blocked']) {
@@ -126,6 +131,12 @@ final class ChatPmService
         foreach ($rows as $row) {
             $contentRaw       = $row['content'] ?? '';
             $content          = is_scalar($contentRaw) ? (string) $contentRaw : '';
+            // "/me waves" in a private message is an action, as in the room.
+            $row['action']    = false;
+            if (preg_match('/^\s*\/me\s+(.+)$/su', $content, $mm) === 1) {
+                $row['action'] = true;
+                $content       = $mm[1];
+            }
             $row['html']      = $this->bbcode->render($content, $bbcode, $links, $this->config->imageEmbed());
             $row['incoming']  = (($row['to_ident'] ?? null) === $ident);
             $out[]            = $row;
@@ -145,6 +156,13 @@ final class ChatPmService
         return $r->isOk() ? $r->unwrap() : 0;
     }
 
+    /** How many private messages $ident has received, read or not. */
+    public function received(string $ident): int
+    {
+        $r = $this->repo->receivedCount($ident);
+        return $r->isOk() ? $r->unwrap() : 0;
+    }
+
     /** @return Result<never> */
     private function err(string $op): Result
     {
@@ -155,6 +173,7 @@ final class ChatPmService
             'censored'    => new ChatCensoredDiagnostic('astrx.chat/censored', DiagnosticLevel::NOTICE),
             'muted'       => new ChatMutedDiagnostic('astrx.chat/muted', DiagnosticLevel::NOTICE),
             'flood'       => new ChatFloodDiagnostic('astrx.chat/flood', DiagnosticLevel::NOTICE),
+            'pm_refused'  => new ChatPmTargetDiagnostic('astrx.chat/pm_refused', DiagnosticLevel::NOTICE),
             default       => new ChatPmTargetDiagnostic('astrx.chat/pm_target', DiagnosticLevel::NOTICE),
         };
         return Result::err(null, Diagnostics::of($d));

@@ -29,15 +29,16 @@ final class ChatAttachmentRepository
         int    $size,
         int    $width,
         int    $height,
+        bool   $encrypted = false,
     ): Result {
         try {
             $stmt = $this->pdo->prepare(
-                'INSERT INTO chat_attachment (message_id, token, stored_name, mime, byte_size, width, height)
-                 VALUES (:m, :t, :n, :mime, :sz, :w, :h)'
+                'INSERT INTO chat_attachment (message_id, token, stored_name, mime, byte_size, width, height, encrypted)
+                 VALUES (:m, :t, :n, :mime, :sz, :w, :h, :e)'
             );
             $stmt->execute([
                 ':m' => $messageId, ':t' => $token, ':n' => $storedName,
-                ':mime' => $mime, ':sz' => $size, ':w' => $width, ':h' => $height,
+                ':mime' => $mime, ':sz' => $size, ':w' => $width, ':h' => $height, ':e' => $encrypted ? 1 : 0,
             ]);
             return Result::ok((int) $this->pdo->lastInsertId());
         } catch (PDOException $e) { return $this->err($e); }
@@ -48,7 +49,7 @@ final class ChatAttachmentRepository
     {
         try {
             $stmt = $this->pdo->prepare(
-                'SELECT id, message_id, token, stored_name, mime, byte_size, width, height
+                'SELECT id, message_id, token, stored_name, mime, byte_size, width, height, encrypted
                    FROM chat_attachment WHERE token = :t'
             );
             $stmt->execute([':t' => $token]);

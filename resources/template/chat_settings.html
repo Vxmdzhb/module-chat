@@ -96,6 +96,19 @@
             </label>
         </p>
         <p class="chat-set-row">
+            <label for="chat_pm_from">{{label_pm_from}}</label>
+            <select name="pm_from" id="chat_pm_from" class="input">
+                {{#pm_from_options}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/pm_from_options}}
+            </select>
+        </p>
+        <p class="chat-set-row">
+            <label for="chat_sound">{{label_sound}}</label>
+            <select name="sound" id="chat_sound" class="input" aria-describedby="chat_sound_hint">
+                {{#sound_options}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/sound_options}}
+            </select>
+            <br><small id="chat_sound_hint">{{label_sound_hint}}</small>
+        </p>
+        <p class="chat-set-row">
             <label>
                 <input type="checkbox" name="link_conversion" value="1" {{#link_conversion}}checked{{/link_conversion}}>
                 {{label_link_conversion}}

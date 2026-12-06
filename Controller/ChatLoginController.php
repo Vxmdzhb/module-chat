@@ -353,6 +353,13 @@ final class ChatLoginController extends AbstractController
     {
         $this->ctx->set('chat_disabled',         true);
         $this->ctx->set('chat_disabled_message', $this->t->t('chat.members_only_default'));
+        // Where a guest becomes a member (#107): sign in, or make an account.
+        $this->ctx->set('members_only_links', [[
+            'login_url'      => $this->urlGen->toPage($this->t->t('WORDING_LOGIN')),
+            'login_label'    => $this->t->t('chat.members_only_login'),
+            'register_url'   => $this->urlGen->toPage($this->t->t('WORDING_REGISTER')),
+            'register_label' => $this->t->t('chat.members_only_register'),
+        ]]);
         return $this->ok();
     }
 

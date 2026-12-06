@@ -8,6 +8,7 @@ use AstrX\Chat\ChatNav;
 use AstrX\I18n\Translator;
 use AstrX\Result\DiagnosticsCollector;
 use AstrX\Result\Result;
+use AstrX\Routing\UrlGenerator;
 use AstrX\Template\TemplateVars;
 use AstrX\Kernel\AbstractController;
 
@@ -25,6 +26,7 @@ final class ChatHelpController extends AbstractController
         private readonly ChatConfig             $config,
         private readonly ChatNav                $nav,
         private readonly Translator             $t,
+        private readonly UrlGenerator           $urlGen,
     ) {
         parent::__construct($collector);
     }
@@ -45,6 +47,11 @@ final class ChatHelpController extends AbstractController
         $this->ctx->set('help_ignore',          $this->t->t('chat.help.ignore'));
         $this->ctx->set('help_roles_head',      $this->t->t('chat.help.roles_head'));
         $this->ctx->set('help_roles',           $this->t->t('chat.help.roles'));
+        $this->ctx->set('help_audience_head',   $this->t->t('chat.help.audience_head'));
+        $this->ctx->set('help_audience',        $this->t->t('chat.help.audience'));
+        $this->ctx->set('help_bots_head',       $this->t->t('chat.help.bots_head'));
+        $this->ctx->set('help_bots',            $this->t->t('chat.help.bots'));
+        $this->ctx->set('help_bots_url',        $this->urlGen->toPage($this->t->t('WORDING_CHAT_API')));
 
         $rules = $this->config->roomRules();
         $this->ctx->set('help_has_rules',  $rules !== '');

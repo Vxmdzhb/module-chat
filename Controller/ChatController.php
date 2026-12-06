@@ -7,6 +7,8 @@ use AstrX\Auth\Gate;
 use AstrX\Chat\ChatBans;
 use AstrX\Chat\Diagnostic\ChatBannedDiagnostic;
 use AstrX\User\Ban\Ban;
+use AstrX\Chat\ChatAttachmentService;
+use AstrX\Chat\ChatAudience;
 use AstrX\Chat\ChatConfig;
 use AstrX\Chat\ChatNav;
 use AstrX\Chat\ChatPmService;
@@ -65,6 +67,7 @@ final class ChatController extends AbstractController
         private readonly Translator             $t,
         private readonly ChatNav                $nav,
         private readonly ChatBans               $bans,
+        private readonly ChatAttachmentService  $attachments,
     ) {
         parent::__construct($collector);
     }
@@ -176,10 +179,11 @@ final class ChatController extends AbstractController
         // action = post — the unified send box. A chosen recipient (the online
         // dropdown, or a typed offline member name that wins over it) → a private
         // message; "Everyone" (blank) → a public message.
-        $toName  = trim(self::mStr($posted, 'to_name', ''));
-        $to      = $toName !== '' ? $toName : trim(self::mStr($posted, 'to', ''));
-        $content = self::mStr($posted, 'content', '');
-        if ($to !== '' && $this->config->allowPm()) {
+        $toName   = trim(self::mStr($posted, 'to_name', ''));
+        $to       = $toName !== '' ? $toName : trim(self::mStr($posted, 'to', ''));
+        $content  = self::mStr($posted, 'content', '');
+        $audience = ChatAudience::fromTo($to);
+        if ($audience === null && $this->config->allowPm()) {
             $this->pm->send($identity, $to, $content, $this->request->packedIp())->drainTo($this->collector);
             return $this->selfUrl();
         }
@@ -188,7 +192,8 @@ final class ChatController extends AbstractController
         if ($uploaded instanceof UploadedFile && $uploaded->isValid()) {
             $attachment = $uploaded;
         }
-        $this->chat->post($identity, $content, $this->request->packedIp(), $attachment)->drainTo($this->collector);
+        $this->chat->post($identity, $content, $this->request->packedIp(), $attachment, $audience ?? ChatAudience::EVERYONE)
+            ->drainTo($this->collector);
         return $this->selfUrl();
     }
 
@@ -341,9 +346,19 @@ final class ChatController extends AbstractController
         $this->ctx->set('is_mod',            $this->gate->can(ChatPermission::MODERATE));
         $this->ctx->set('max_length',        $this->config->maxLength());
         $this->ctx->set('unread_pm',         $unreadPm);
+        // "2 of 5 unread", as le-chat users asked for (#41).
+        $this->ctx->set('unread_pm_text',    $this->t->t('chat.unread_of', ['unread' => $unreadPm, 'total' => max($unreadPm, $this->pm->received($identity->ident))]));
         $this->ctx->set('has_unread_pm',     $unreadPm > 0);
         $this->ctx->set('settings_url',      $this->urlGen->toPage($this->t->t('WORDING_CHAT_SETTINGS')));
         $this->ctx->set('pm_recipients',     $pmRecipients);
+        // Members only / staff only, for whoever is in them.
+        $cap = $this->chat->audienceCap();
+        $this->ctx->set('audiences', array_values(array_filter([
+            $cap >= ChatAudience::MEMBERS ? ['value' => ChatAudience::TO_MEMBERS, 'label' => $this->t->t('chat.to_members'),
+                                             'selected' => $draft['to'] === ChatAudience::TO_MEMBERS] : null,
+            $cap >= ChatAudience::STAFF   ? ['value' => ChatAudience::TO_STAFF, 'label' => $this->t->t('chat.to_staff'),
+                                             'selected' => $draft['to'] === ChatAudience::TO_STAFF] : null,
+        ])));
         $this->ctx->set('has_pm_recipients', $pmRecipients !== []);
         $this->ctx->set('chat_pm_no_recipients', $this->t->t('chat.pm_no_recipients'));
         $this->ctx->set('chat_css',          ChatStyles::shellCss());
@@ -351,8 +366,7 @@ final class ChatController extends AbstractController
 
         // Image attachments: show the file input only when enabled and this user
         // (member, or guest when guests are permitted) may upload.
-        $this->ctx->set('uploads_ok', $this->config->uploadsEnabled()
-            && ($identity->isMember || $this->config->uploadsGuests()));
+        $this->ctx->set('uploads_ok', $this->attachments->mayUpload($identity->isMember, $this->gate->can(ChatPermission::MODERATE)));
         $this->ctx->set('chat_attach_label', $this->t->t('chat.attach'));
 
         // Shell control bar (reload / rearrange) visibility + the layout state.

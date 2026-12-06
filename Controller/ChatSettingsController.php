@@ -115,6 +115,11 @@ final class ChatSettingsController extends AbstractController
             // so a guest has none (and none are kept).
             $ident->isMember ? self::mStr($posted, 'notes', '') : '',
         )->drainTo($this->collector);
+        $this->settings->saveExtras(
+            $ident->ident,
+            self::mInt($posted, 'pm_from', ChatSettingsService::PM_FROM_EVERYONE),
+            self::mInt($posted, 'sound', ChatSettingsService::SOUND_OFF),
+        )->drainTo($this->collector);
 
         // The roster shows the new colour at once, not only after a rejoin.
         $this->presence->syncColor($ident->ident)->drainTo($this->collector);
@@ -202,6 +207,19 @@ final class ChatSettingsController extends AbstractController
 
         $this->ctx->set('hide_chatters', (bool) ($eff['hide_chatters'] ?? false));
         $this->ctx->set('incognito',     (bool) ($eff['incognito'] ?? false));
+        $choices = $this->choices(...);
+        $this->ctx->set('pm_from_options', $choices($eff['pm_from'], [
+            ChatSettingsService::PM_FROM_EVERYONE => 'chat.settings.pm_from.everyone',
+            ChatSettingsService::PM_FROM_MEMBERS  => 'chat.settings.pm_from.members',
+            ChatSettingsService::PM_FROM_STAFF    => 'chat.settings.pm_from.staff',
+            ChatSettingsService::PM_FROM_NOBODY   => 'chat.settings.pm_from.nobody',
+        ]));
+        $this->ctx->set('sound_options', $choices($eff['sound'], [
+            ChatSettingsService::SOUND_OFF      => 'chat.settings.sound.off',
+            ChatSettingsService::SOUND_PM       => 'chat.settings.sound.pm',
+            ChatSettingsService::SOUND_MENTIONS => 'chat.settings.sound.mentions',
+            ChatSettingsService::SOUND_ALL      => 'chat.settings.sound.all',
+        ]));
 
         // Timezone (curated IANA list) + personal notes.
         $curTz     = is_string($eff['timezone'] ?? null) ? (string) $eff['timezone'] : '';
@@ -243,6 +261,9 @@ final class ChatSettingsController extends AbstractController
         $this->ctx->set('label_sort_dir',        $this->t->t('chat.settings.sort_dir'));
         $this->ctx->set('label_hide_chatters',   $this->t->t('chat.settings.hide_chatters'));
         $this->ctx->set('label_incognito',       $this->t->t('chat.settings.incognito'));
+        $this->ctx->set('label_pm_from',         $this->t->t('chat.settings.pm_from'));
+        $this->ctx->set('label_sound',           $this->t->t('chat.settings.sound'));
+        $this->ctx->set('label_sound_hint',      $this->t->t('chat.settings.sound_hint'));
         $this->ctx->set('opt_font_default',      $this->t->t('chat.settings.font_default'));
         $this->ctx->set('opt_sort_default',      $this->t->t('chat.settings.sort_default'));
         $this->ctx->set('opt_sort_newest',       $this->t->t('chat.settings.sort_newest'));
@@ -358,4 +379,20 @@ final class ChatSettingsController extends AbstractController
     {
         return $this->urlGen->toPage($this->t->t('WORDING_CHAT_SETTINGS'));
     }
+
+    /**
+     * Options for a <select>: each value with its label, the current one selected.
+     *
+     * @param array<int,string> $keys value => catalog key
+     * @return list<array{value:string,label:string,selected:bool}>
+     */
+    private function choices(int $current, array $keys): array
+    {
+        $out = [];
+        foreach ($keys as $value => $key) {
+            $out[] = ['value' => (string) $value, 'label' => $this->t->t($key), 'selected' => $value === $current];
+        }
+        return $out;
+    }
+
 }

@@ -5,6 +5,9 @@ namespace AstrX\Chat\Controller;
 
 use AstrX\Auth\Gate;
 use AstrX\Chat\ChatConfig;
+use AstrX\Chat\ChatSound;
+use AstrX\Chat\ChatIdentity;
+use AstrX\Chat\ChatAudience;
 use AstrX\Chat\ChatPermission;
 use AstrX\Chat\ChatPmService;
 use AstrX\Chat\ChatPresenceService;
@@ -117,10 +120,15 @@ final class ChatStreamController extends AbstractController
         $identity = $this->presence->identity();
 
         if ($identity === null || !$this->isActive($identity->ident)) {
+            // The stay in the chat is over (left, timed out, kicked): say so
+            // once and stop refreshing, instead of reloading a "join" link
+            // every few seconds (which also kept moving a screen reader).
             $joinUrl = $this->urlGen->toPage($this->t->t('WORDING_CHAT_LOGIN'));
-            $body    = '<p class="chat-empty"><a href="' . $this->esc($joinUrl) . '" target="_top">'
+            $why     = $identity === null ? 'chat.ended.none' : $this->endReason($identity->ident);
+            $body    = '<p class="chat-ended" role="status">' . $this->esc($this->t->t($why)) . ' '
+                . '<a href="' . $this->esc($joinUrl) . '" target="_top">'
                 . $this->esc($this->t->t('chat.join_prompt')) . '</a></p>';
-            $this->emitDoc($body, $refresh);
+            $this->emitDoc($body, 0);
         }
 
         $this->presence->heartbeat($identity->ident)->drainTo($this->collector);
@@ -160,8 +168,11 @@ final class ChatStreamController extends AbstractController
             . ($held ? ' class="chat-held"' : '') . '>'
             . $this->esc($this->t->t($held ? 'chat.resume' : 'chat.pause')) . '</a></p>';
 
+        $sound = $held ? '' : $this->soundFor($identity, self::mInt($settings, 'sound', 0), $publicRows, $pmRows);
+        $audio = $sound === '' ? '' : '<audio autoplay src="' . $this->esc(ChatSound::dataUri($sound)) . '"></audio>';
+
         $this->emitDoc(
-            $holdBar . $this->renderFeed($publicRows, $pmRows, $showTimestamps, $newestFirst, $tz),
+            $holdBar . $audio . $this->renderFeed($identity, $publicRows, $pmRows, $showTimestamps, $newestFirst, $tz),
             $held ? 0 : $refresh,
             $personalCss,
             !$newestFirst,
@@ -172,7 +183,7 @@ final class ChatStreamController extends AbstractController
      * @param list<array<string,mixed>> $publicRows oldest-first public messages
      * @param list<array<string,mixed>> $pmRows      this viewer's PM lines
      */
-    private function renderFeed(array $publicRows, array $pmRows, bool $showTimestamps, bool $newestFirst, string $tz): string
+    private function renderFeed(ChatIdentity $viewer, array $publicRows, array $pmRows, bool $showTimestamps, bool $newestFirst, string $tz): string
     {
         /** @var list<array{kind:string, ts:int, row:array<string,mixed>}> $items */
         $items = [];
@@ -236,8 +247,19 @@ final class ChatStreamController extends AbstractController
                 }
                 $dir      = $incoming ? $fromWord : $toWord;
                 $style    = ChatStyles::colorStyle(self::mStr($row, 'color', ''));
+                $cls      = 'chat-msg chat-pm ' . ($incoming ? 'chat-pm-in' : 'chat-pm-out chat-own');
+                if (self::mBool($row, 'action')) {
+                    // "/me waves" to someone: "PM from x: * x waves".
+                    $actor = $incoming ? $who : $viewer->nick;
+                    $out .= '<li class="' . $cls . ' chat-action">' . $timeHtml
+                        . '<span class="chat-pm-tag">' . $this->esc($pmTag) . ' ' . $this->esc($dir) . ' '
+                        . '<span class="chat-user"' . $style . '>' . $this->esc($who) . '</span>:</span> '
+                        . '<span class="chat-sep">*</span> ' . $this->esc($actor) . ' '
+                        . '<span class="chat-body"' . $style . '>' . self::mStr($row, 'html', '') . '</span></li>';
+                    continue;
+                }
                 $out .=
-                    '<li class="chat-msg chat-pm">'
+                    '<li class="' . $cls . '">'
                     . $timeHtml
                     . '<span class="chat-pm-tag">' . $this->esc($pmTag) . ' ' . $this->esc($dir) . ' '
                     . '<span class="chat-user"' . $style . '>' . $this->esc($who) . '</span>:</span> '
@@ -268,8 +290,10 @@ final class ChatStreamController extends AbstractController
                 continue;
             }
 
-            // Hide public messages authored by anyone the viewer has ignored.
-            if (in_array(strtolower($display), $ignored, true)) {
+            // Hide public messages authored by anyone the viewer has ignored
+            // (but never staff's, where staff cannot be ignored).
+            $fromStaff = $isMember && in_array(self::mInt($row, 'user_type', -1), [1, 2], true);
+            if (in_array(strtolower($display), $ignored, true) && !($fromStaff && $this->config->staffUnignorable())) {
                 continue;
             }
 
@@ -296,6 +320,24 @@ final class ChatStreamController extends AbstractController
             $nameHtml = $this->authorHtml($display, $isMember, self::mStr($row, 'user_id', ''), $style, $linkProfiles, $profileBase);
             $bodyHtml = self::mStr($row, 'html', '');
             $isAction = self::mStr($row, 'type', 'user') === 'action';
+            // Classes a theme or a member's CSS can style by: who wrote it, in
+            // what role, whether it is the viewer's own, whether it names them,
+            // and who it is for.
+            $audience = self::mInt($row, 'audience', ChatAudience::EVERYONE);
+            $classes  = ['chat-msg', $isAction ? 'chat-action' : 'chat-say', $isMember ? 'chat-from-member' : 'chat-from-guest',
+                         'chat-role-' . self::roleClass($isMember, self::mInt($row, 'user_type', -1))];
+            if (self::isOwn($viewer, $row)) {
+                $classes[] = 'chat-own';
+            } elseif (self::mentions(self::mStr($row, 'content', ''), $viewer->nick)) {
+                $classes[] = 'chat-mention';
+            }
+            $audTag = '';
+            if ($audience !== ChatAudience::EVERYONE) {
+                $classes[] = $audience === ChatAudience::STAFF ? 'chat-aud-staff' : 'chat-aud-members';
+                $audTag    = '<span class="chat-aud-tag" title="' . $this->esc($this->t->t('chat.aud_title.' . $audience)) . '">'
+                    . $this->esc(ChatAudience::tag($audience)) . '</span> ';
+            }
+            $classAttr = ' class="' . implode(' ', $classes) . '"';
 
             $deleteHtml = '';
             if ($this->chat->canDeleteMessage($row)) {
@@ -325,8 +367,8 @@ final class ChatStreamController extends AbstractController
             if ($isAction) {
                 // Emote: "* nick does something" — no colon, italicised via CSS.
                 $out .=
-                    '<li class="chat-msg chat-action" id="m' . $id . '">'
-                    . $timeHtml
+                    '<li' . $classAttr . ' id="m' . $id . '">'
+                    . $timeHtml . $audTag
                     . '<span class="chat-sep">*</span> '
                     . $nameHtml . ' '
                     . '<span class="chat-body"' . $style . '>' . $bodyHtml . '</span>'
@@ -336,8 +378,8 @@ final class ChatStreamController extends AbstractController
                     . '</li>';
             } else {
                 $out .=
-                    '<li class="chat-msg" id="m' . $id . '">'
-                    . $timeHtml
+                    '<li' . $classAttr . ' id="m' . $id . '">'
+                    . $timeHtml . $audTag
                     . $nameHtml
                     . '<span class="chat-sep">:</span> '
                     . '<span class="chat-body"' . $style . '>' . $bodyHtml . '</span>'
@@ -381,6 +423,95 @@ final class ChatStreamController extends AbstractController
     // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------
+
+    /** Why a participant is no longer in the chat, as a catalog key. */
+    private function endReason(string $ident): string
+    {
+        $r = $this->presence->presence($ident);
+        $p = $r->isOk() ? $r->unwrap() : null;
+        return match (true) {
+            $p === null => 'chat.ended.gone',
+            self::mInt($p, 'status', 0) === ChatPresenceService::STATUS_KICKED => 'chat.ended.kicked',
+            default => 'chat.ended.waiting',
+        };
+    }
+
+    /**
+     * The sound for what arrived since the pane last showed (ChatSound), or
+     * '' for none. The first look only notes what is there.
+     *
+     * @param list<array<string,mixed>> $publicRows
+     * @param list<array<string,mixed>> $pmRows
+     */
+    private function soundFor(ChatIdentity $viewer, int $want, array $publicRows, array $pmRows): string
+    {
+        $maxPub = 0;
+        foreach ($publicRows as $r) {
+            $maxPub = max($maxPub, self::mInt($r, 'id', 0));
+        }
+        $maxPm = 0;
+        foreach ($pmRows as $r) {
+            $maxPm = max($maxPm, self::mInt($r, 'id', 0));
+        }
+        $seen = is_array($_SESSION['_chat_seen'] ?? null) ? $_SESSION['_chat_seen'] : null;
+        $_SESSION['_chat_seen'] = ['pub' => $maxPub, 'pm' => $maxPm];
+        if ($want === ChatSettingsService::SOUND_OFF || $seen === null) {
+            return '';
+        }
+        $lastPub = is_int($seen['pub'] ?? null) ? $seen['pub'] : PHP_INT_MAX;
+        $lastPm  = is_int($seen['pm'] ?? null) ? $seen['pm'] : PHP_INT_MAX;
+        $ignored = $this->presence->ignoredNicks();
+        foreach ($pmRows as $r) {
+            if (self::mInt($r, 'id', 0) > $lastPm && self::mBool($r, 'incoming')
+                && !in_array(strtolower(self::mStr($r, 'from_nick', '')), $ignored, true)) {
+                return ChatSound::PM;
+            }
+        }
+        if ($want < ChatSettingsService::SOUND_MENTIONS) {
+            return '';
+        }
+        $any = false;
+        foreach ($publicRows as $r) {
+            if (self::mInt($r, 'id', 0) <= $lastPub || self::isOwn($viewer, $r)
+                || !in_array(self::mStr($r, 'type', 'user'), ['user', 'action', 'broadcast'], true)) {
+                continue;
+            }
+            if (self::mentions(self::mStr($r, 'content', ''), $viewer->nick)) {
+                return ChatSound::MENTION;
+            }
+            $any = true;
+        }
+        return $any && $want >= ChatSettingsService::SOUND_ALL ? ChatSound::MESSAGE : '';
+    }
+
+    /** @param array<string,mixed> $row */
+    private static function isOwn(ChatIdentity $viewer, array $row): bool
+    {
+        $uid = self::mStr($row, 'user_id', '');
+        return $viewer->isMember
+            ? $uid !== '' && $uid === $viewer->userId
+            : $uid === '' && self::mStr($row, 'nick', '') === $viewer->nick;
+    }
+
+    /** Whether a message names `$nick` as a word of its own. */
+    public static function mentions(string $text, string $nick): bool
+    {
+        $nick = trim($nick);
+        return $nick !== '' && preg_match('/(?<![\p{L}\p{N}_])@?' . preg_quote($nick, '/') . '(?![\p{L}\p{N}_])/iu', $text) === 1;
+    }
+
+    /** The role part of a message's class. */
+    private static function roleClass(bool $isMember, int $userType): string
+    {
+        if (!$isMember) {
+            return 'guest';
+        }
+        return match ($userType) {
+            1       => 'admin',
+            2       => 'mod',
+            default => 'member',
+        };
+    }
 
     private function isActive(string $ident): bool
     {

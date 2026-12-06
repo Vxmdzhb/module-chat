@@ -39,17 +39,26 @@ final class ChatAttachmentService
         private readonly ImageSanitizer           $sanitizer,
     ) {}
 
-    /** Whether $isMember may upload under the current config. */
-    public function mayUpload(bool $isMember): bool
+    /** Whether someone may upload under the current config. */
+    public function mayUpload(bool $isMember, bool $isStaff = false): bool
     {
-        return $this->config->uploadsEnabled() && ($isMember || $this->config->uploadsGuests());
+        return match ($this->config->uploadsWho()) {
+            'everyone' => true,
+            'members'  => $isMember,
+            'staff'    => $isStaff,
+            default    => false,
+        };
     }
 
     /**
      * Validate + strip + downscale + write the file. Returns stored metadata
      * (no DB row yet). On any failure the post should be rejected.
      *
-     * @return Result<array{token:string,stored_name:string,mime:string,size:int,width:int,height:int}>
+     * With an upload key (Chat → upload_key) the file is sealed before it
+     * is written (XSalsa20-Poly1305, a fresh nonce each): a copy of the upload
+     * folder alone shows nothing, and a changed byte is refused when served.
+     *
+     * @return Result<array{token:string,stored_name:string,mime:string,size:int,width:int,height:int,encrypted:bool}>
      */
     public function store(UploadedFile $file): Result
     {
@@ -86,7 +95,9 @@ final class ChatAttachmentService
         if (!is_dir($dir) && !@mkdir($dir, 0775, true)) {
             return $this->err('upload_failed');
         }
-        if (@file_put_contents($dir . '/' . $storedName, $img->fullBytes) === false) {
+        $key   = $this->config->uploadKey();
+        $bytes = $key === null ? $img->fullBytes : self::seal($img->fullBytes, $key);
+        if (@file_put_contents($dir . '/' . $storedName, $bytes) === false) {
             return $this->err('upload_failed');
         }
 
@@ -97,13 +108,14 @@ final class ChatAttachmentService
             'size'        => strlen($img->fullBytes),
             'width'       => $img->width,
             'height'      => $img->height,
+            'encrypted'   => $key !== null,
         ]);
     }
 
     /**
      * Write the DB row linking a stored file to its message.
      *
-     * @param array{token:string,stored_name:string,mime:string,size:int,width:int,height:int} $meta
+     * @param array{token:string,stored_name:string,mime:string,size:int,width:int,height:int,encrypted:bool} $meta
      * @return Result<int>
      */
     public function persist(int $messageId, array $meta): Result
@@ -116,7 +128,29 @@ final class ChatAttachmentService
             $meta['size'],
             $meta['width'],
             $meta['height'],
+            $meta['encrypted'],
         );
+    }
+
+    /** `$plain` sealed with `$key`: the nonce, then the box. */
+    public static function seal(string $plain, string $key): string
+    {
+        $nonce = random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
+        return $nonce . sodium_crypto_secretbox($plain, $nonce, $key);
+    }
+
+    /** What `seal()` sealed, or null when the key is wrong or a byte changed. */
+    public static function open(string $sealed, string $key): ?string
+    {
+        if (strlen($sealed) < SODIUM_CRYPTO_SECRETBOX_NONCEBYTES + SODIUM_CRYPTO_SECRETBOX_MACBYTES) {
+            return null;
+        }
+        $plain = sodium_crypto_secretbox_open(
+            substr($sealed, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES),
+            substr($sealed, 0, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES),
+            $key,
+        );
+        return $plain === false ? null : $plain;
     }
 
     /**

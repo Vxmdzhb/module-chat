@@ -51,12 +51,12 @@ final class ChatRepository
      *
      * @return Result<list<array<string,mixed>>>
      */
-    public function fetchMessages(int $roomId, int $limit): Result
+    public function fetchMessages(int $roomId, int $limit, int $audienceCap = ChatAudience::STAFF): Result
     {
         try {
             $stmt = $this->pdo->prepare(
                 "SELECT * FROM (
-                     SELECT m.id, LOWER(HEX(m.user_id)) AS user_id, m.nick, m.color, m.content, m.type,
+                     SELECT m.id, LOWER(HEX(m.user_id)) AS user_id, m.nick, m.color, m.content, m.type, m.audience,
                             UNIX_TIMESTAMP(m.created_at) AS created_ts, m.created_at,
                             u.type AS user_type,
                             COALESCE(u.display_name, u.username) AS user_display_name,
@@ -64,14 +64,49 @@ final class ChatRepository
                        FROM chat_message m LEFT JOIN user u ON u.id = m.user_id
                       WHERE m.room_id = :room AND (m.expires_at IS NULL OR m.expires_at > NOW())
                         AND NOT (m.type = 'system' AND m.content IN ('join', 'leave'))
+                        AND m.audience <= :cap
                       ORDER BY m.id DESC LIMIT :lim
                  ) sub ORDER BY sub.id ASC"
             );
             $stmt->bindValue(':room', $roomId, PDO::PARAM_INT);
             $stmt->bindValue(':lim',  $limit,  PDO::PARAM_INT);
+            $stmt->bindValue(':cap',  $audienceCap, PDO::PARAM_INT);
             $stmt->execute();
             /** @var list<array<string,mixed>> $rows */ $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
+            return Result::ok($rows);
+        } catch (PDOException $e) {
+            return $this->err($e);
+        }
+    }
+
+    /**
+     * Up to `$limit` messages after id `$afterId`, oldest first: what a bot
+     * polling the API has not seen yet, however many arrived meanwhile.
+     *
+     * @return Result<list<array<string,mixed>>>
+     */
+    public function fetchMessagesAfter(int $roomId, int $afterId, int $limit, int $audienceCap): Result
+    {
+        try {
+            $stmt = $this->pdo->prepare(
+                "SELECT m.id, LOWER(HEX(m.user_id)) AS user_id, m.nick, m.color, m.content, m.type, m.audience,
+                        UNIX_TIMESTAMP(m.created_at) AS created_ts, m.created_at,
+                        u.type AS user_type,
+                        COALESCE(u.display_name, u.username) AS user_display_name,
+                        u.avatar AS user_has_avatar
+                   FROM chat_message m LEFT JOIN user u ON u.id = m.user_id
+                  WHERE m.room_id = :room AND m.id > :after AND (m.expires_at IS NULL OR m.expires_at > NOW())
+                    AND NOT (m.type = 'system' AND m.content IN ('join', 'leave'))
+                    AND m.audience <= :cap
+                  ORDER BY m.id ASC LIMIT :lim"
+            );
+            $stmt->bindValue(':room',  $roomId, PDO::PARAM_INT);
+            $stmt->bindValue(':after', $afterId, PDO::PARAM_INT);
+            $stmt->bindValue(':cap',   $audienceCap, PDO::PARAM_INT);
+            $stmt->bindValue(':lim',   $limit, PDO::PARAM_INT);
+            $stmt->execute();
+            /** @var list<array<string,mixed>> $rows */ $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
             return Result::ok($rows);
         } catch (PDOException $e) {
             return $this->err($e);
@@ -154,13 +189,14 @@ final class ChatRepository
         ?string $expiresAt,
         ?string $packedIp,   // raw output of inet_pton()
         string  $type = 'user',
+        int     $audience = ChatAudience::EVERYONE,
     ): Result {
         try {
             $stmt = $this->pdo->prepare(
                 'INSERT INTO chat_message
-                    (room_id, user_id, nick, color, content, expires_at, ip, type)
+                    (room_id, user_id, nick, color, content, expires_at, ip, type, audience)
                  VALUES
-                    (:room, UNHEX(:uid), :nick, :color, :content, :exp, :ip, :type)'
+                    (:room, UNHEX(:uid), :nick, :color, :content, :exp, :ip, :type, :aud)'
             );
             $stmt->execute([
                                ':room'    => $roomId,
@@ -171,6 +207,7 @@ final class ChatRepository
                                ':exp'     => $expiresAt,
                                ':ip'      => $packedIp,
                                ':type'    => $type,
+                               ':aud'     => $audience,
                            ]);
             return Result::ok((int) $this->pdo->lastInsertId());
         } catch (PDOException $e) {

@@ -107,6 +107,10 @@ return [
         fn(DiagnosticInterface $d, Translator $t): string =>
         'Quell\'utente non è attualmente nella chat.',
 
+    'astrx.chat/pm_refused' =>
+        fn(DiagnosticInterface $d, Translator $t): string =>
+        'Quella persona non accetta messaggi privati da te (impostazioni della sua chat).',
+
     'astrx.chat/not_in_chat' =>
         fn(DiagnosticInterface $d, Translator $t): string =>
         'Devi prima entrare nella chat.',

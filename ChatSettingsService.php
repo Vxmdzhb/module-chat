@@ -15,13 +15,25 @@ final class ChatSettingsService
     private const FONT_MAX = 28;
     private const MSG_MAX   = 200;
 
+    /** Who may send someone private messages (chat_settings.pm_from). Staff always may. */
+    public const int PM_FROM_EVERYONE = 0;
+    public const int PM_FROM_MEMBERS  = 1;
+    public const int PM_FROM_STAFF    = 2;
+    public const int PM_FROM_NOBODY   = 3;
+
+    /** What makes a sound in the message pane (chat_settings.sound). */
+    public const int SOUND_OFF      = 0;
+    public const int SOUND_PM       = 1;
+    public const int SOUND_MENTIONS = 2;
+    public const int SOUND_ALL      = 3;
+
     public function __construct(
         private readonly ChatSettingsRepository $repo,
         private readonly ChatConfig             $config,
     ) {}
 
     /**
-     * @return array{refresh_secs:int, messages_shown:int, show_timestamps:bool, font_size:int, text_color:?string, link_conversion:bool, bg_color:?string, font_family:?string, sort_dir:?int, hide_chatters:bool, incognito:bool, timezone:?string, notes:?string}
+     * @return array{refresh_secs:int, messages_shown:int, show_timestamps:bool, font_size:int, text_color:?string, link_conversion:bool, bg_color:?string, font_family:?string, sort_dir:?int, hide_chatters:bool, incognito:bool, timezone:?string, notes:?string, pm_from:int, sound:int}
      */
     public function effective(string $ident): array
     {
@@ -56,6 +68,8 @@ final class ChatSettingsService
                 'incognito'       => false,
                 'timezone'        => $tzDefault,
                 'notes'           => null,
+                'pm_from'         => self::PM_FROM_EVERYONE,
+                'sound'           => self::SOUND_OFF,
             ];
         }
 
@@ -83,6 +97,8 @@ final class ChatSettingsService
             'timezone'        => (is_string($row['timezone'] ?? null) && ChatStyles::isValidTimezone((string) $row['timezone']))
                 ? (string) $row['timezone'] : $tzDefault,
             'notes'           => (is_string($row['notes'] ?? null) && $row['notes'] !== '') ? (string) $row['notes'] : null,
+            'pm_from'         => max(self::PM_FROM_EVERYONE, min(self::PM_FROM_NOBODY, $this->int($row, 'pm_from', 0))),
+            'sound'           => max(self::SOUND_OFF, min(self::SOUND_ALL, $this->int($row, 'sound', 0))),
         ];
     }
 
@@ -155,6 +171,32 @@ final class ChatSettingsService
             $tz,
             $no,
         );
+    }
+
+    /** @return Result<bool> */
+    public function saveExtras(string $ident, int $pmFrom, int $sound): Result
+    {
+        return $this->repo->saveExtras(
+            $ident,
+            max(self::PM_FROM_EVERYONE, min(self::PM_FROM_NOBODY, $pmFrom)),
+            max(self::SOUND_OFF, min(self::SOUND_ALL, $sound)),
+        );
+    }
+
+    /**
+     * Whether `$to` takes a private message from someone who is a member or
+     * not, staff or not.
+     */
+    public function acceptsPmFrom(string $to, bool $fromMember, bool $fromStaff): bool
+    {
+        if ($fromStaff) {
+            return true;
+        }
+        return match ($this->effective($to)['pm_from']) {
+            self::PM_FROM_MEMBERS => $fromMember,
+            self::PM_FROM_STAFF, self::PM_FROM_NOBODY => false,
+            default => true,
+        };
     }
 
     /** @param array<string,mixed> $r */

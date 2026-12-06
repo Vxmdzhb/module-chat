@@ -128,6 +128,8 @@
       <td><input type="number" name="pm_retention_minutes" value="{{cfg_pm_retention_minutes}}" min="0" class="input" aria-label="{{label_pm_retention_minutes}}"> min</td></tr>
     <tr><th>{{label_disable_guest_pm}}</th>
       <td><input type="checkbox" name="disable_guest_pm" value="1"{{#cfg_disable_guest_pm}} checked{{/cfg_disable_guest_pm}} class="input" aria-label="{{label_disable_guest_pm}}"></td></tr>
+    <tr><th>{{label_staff_unignorable}}</th>
+      <td><input type="checkbox" name="staff_unignorable" value="1"{{#cfg_staff_unignorable}} checked{{/cfg_staff_unignorable}} class="input" aria-label="{{label_staff_unignorable}}"></td></tr>
   </table>
 
   {{! ── Word censor ────────────────────────────────────────────────────── }}
@@ -203,10 +205,12 @@
 
   <h3>{{section_uploads}}</h3>
   <table>
-    <tr><th>{{label_uploads_enabled}}</th>
-      <td><input type="checkbox" name="uploads_enabled" value="1"{{#cfg_uploads_enabled}} checked{{/cfg_uploads_enabled}} class="input" aria-label="{{label_uploads_enabled}}"></td></tr>
-    <tr><th>{{label_uploads_guests}}</th>
-      <td><input type="checkbox" name="uploads_guests" value="1"{{#cfg_uploads_guests}} checked{{/cfg_uploads_guests}} class="input" aria-label="{{label_uploads_guests}}"></td></tr>
+    <tr><th><label for="cc_uploads_who">{{label_uploads_who}}</label></th>
+      <td><select name="uploads_who" id="cc_uploads_who" class="input">
+        {{#opt_uploads_who}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/opt_uploads_who}}
+      </select></td></tr>
+    <tr><th>{{label_upload_key}}</th>
+      <td>{{#cfg_upload_key_set}}{{label_upload_key_set}}{{/cfg_upload_key_set}}{{^cfg_upload_key_set}}{{label_upload_key_unset}}{{/cfg_upload_key_set}}</td></tr>
     <tr><th>{{label_upload_max_kb}}</th>
       <td><input type="number" name="upload_max_kb" value="{{cfg_upload_max_kb}}" min="1" class="input w8" aria-label="{{label_upload_max_kb}}"></td></tr>
     <tr><th>{{label_upload_max_dimension}}</th>

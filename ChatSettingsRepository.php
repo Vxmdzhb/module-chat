@@ -23,7 +23,7 @@ final class ChatSettingsRepository
         try {
             $stmt = $this->pdo->prepare(
                 'SELECT ident, refresh_secs, messages_shown, show_timestamps, font_size, text_color, link_conversion,
-                        bg_color, font_family, sort_dir, hide_chatters, incognito, timezone, notes
+                        bg_color, font_family, sort_dir, hide_chatters, incognito, timezone, notes, pm_from, sound
                    FROM chat_settings WHERE ident = :id'
             );
             $stmt->execute([':id' => $ident]);
@@ -81,6 +81,23 @@ final class ChatSettingsRepository
                 ':tz' => $timezone,
                 ':no' => $notes,
             ]);
+            return Result::ok(true);
+        } catch (PDOException $e) { return $this->err($e); }
+    }
+
+    /**
+     * Who may send this participant private messages, and which sound they
+     * want (ChatSettingsService::PM_FROM_*, SOUND_*).
+     *
+     * @return Result<bool>
+     */
+    public function saveExtras(string $ident, int $pmFrom, int $sound): Result
+    {
+        try {
+            $this->pdo->prepare(
+                'INSERT INTO chat_settings (ident, pm_from, sound) VALUES (:id, :pf, :so)
+                 ON DUPLICATE KEY UPDATE pm_from = VALUES(pm_from), sound = VALUES(sound)'
+            )->execute([':id' => $ident, ':pf' => $pmFrom, ':so' => $sound]);
             return Result::ok(true);
         } catch (PDOException $e) { return $this->err($e); }
     }

@@ -15,6 +15,9 @@ return [
     'WORDING_CHAT_HELP'         => 'chat-aiuto',
     'WORDING_CHAT_ADMIN'        => 'chat-admin',
     'WORDING_CHAT_FILE'         => 'chat-file',
+    'WORDING_CHAT_API'          => 'chat-api',
+    'WORDING_CHAT_API.title'    => 'API della chat',
+    'WORDING_CHAT_API.description' => 'Leggere e scrivere nella chat con un token, per bot e app.',
 
     // Honeypot per bot. WORDING_TRAP è una pagina con controller raw (template=0):
     // titolo/descrizione non vengono mai mostrati — il controller genera il suo

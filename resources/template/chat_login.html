@@ -4,7 +4,9 @@
     #chat-login .chat-online-now .chat-member { text-decoration: underline; }
     {{&color_picker_css}}
     </style>
-    {{#chat_disabled}}<div class="chat-disabled"><p>{{chat_disabled_message}}</p></div>{{/chat_disabled}}
+    {{#chat_disabled}}<div class="chat-disabled"><p>{{chat_disabled_message}}</p>
+        {{#members_only_links}}<p><a href="{{login_url}}">{{login_label}}</a> · <a href="{{register_url}}">{{register_label}}</a></p>{{/members_only_links}}
+    </div>{{/chat_disabled}}
     {{^chat_disabled}}
     <h2>{{chat_login_heading}}</h2>
 

@@ -62,6 +62,7 @@ return [
         'allow_pm'               => true,
         'pm_retention_minutes'   => 0,      // private message lifetime in minutes (0 = keep forever)
         'disable_guest_pm'       => false,  // guests may not send PMs (members still can)
+        'staff_unignorable'      => false,  // nobody may ignore moderators and admins
 
         // ── Word censor ───────────────────────────────────────────────────
         'censor_words'           => [],          // list of words/phrases to censor
@@ -96,6 +97,12 @@ return [
         // ── Phase 5: image attachments ──
         'uploads_enabled'         => false, // allow image attachments in posts
         'uploads_guests'          => false, // guests may attach (members may whenever enabled)
+        'uploads_staff_only'      => false, // only staff may attach (wins over uploads_guests)
+        // Seals attachments on disk with this key (64 hex characters, e.g.
+        // `openssl rand -hex 32`), so a copy of the upload folder alone shows
+        // nothing. Keep it out of backups of that folder. Empty: files are
+        // stored as they are. Changing it makes older sealed files unreadable.
+        'upload_key'              => '',
         'upload_max_kb'           => 2048,  // hard per-file size cap (KB)
         'upload_max_dimension'    => 1600,  // downscale over this many px on the longest side (0 = off)
         'upload_types'            => 'jpg,jpeg,png,gif,webp', // accepted extensions (comma list)

@@ -97,4 +97,13 @@ return [
     'admin.retention.label.chat_report'  => 'Chat reports',
     'admin.retention.label.chat_message' => 'Chat messages',
     'admin.retention.label.chat_pm'      => 'Private messages',
+    'admin.config.chat.field.uploads_who' => 'Who may attach images',
+    'admin.config.chat.uploads_who.off' => 'nobody',
+    'admin.config.chat.uploads_who.staff' => 'staff only',
+    'admin.config.chat.uploads_who.members' => 'members',
+    'admin.config.chat.uploads_who.everyone' => 'everyone, guests too',
+    'admin.config.chat.field.upload_key' => 'Images sealed on disk',
+    'admin.config.chat.upload_key_set' => 'yes: attachments are encrypted with the upload key (upload_key in the chat\'s config file)',
+    'admin.config.chat.upload_key_unset' => 'no: set upload_key (64 hex characters) in the chat\'s config file to encrypt new attachments',
+    'admin.config.chat.field.staff_unignorable' => 'Nobody can ignore moderators and admins',
 ];

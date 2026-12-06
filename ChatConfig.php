@@ -102,6 +102,9 @@ final class ChatConfig
     // ── Phase 5: image attachments ────────────────────────────────────────────
     private bool   $uploadsEnabled     = false;  // allow image attachments in posts
     private bool   $uploadsGuests      = false;  // guests may attach (members may whenever enabled)
+    private bool   $uploadsStaffOnly   = false;  // only staff may attach (wins over the two above)
+    private string $uploadKey          = '';     // seals attachments on disk (64 hex chars); '' = plain
+    private bool   $staffUnignorable   = false;  // nobody can ignore staff
     private int    $uploadMaxKb        = 2048;   // hard per-file size cap (KB)
     private int    $uploadMaxDimension = 1600;   // downscale over this many px on the longest side (0 = off)
     private string $uploadTypesRaw     = 'jpg,jpeg,png,gif,webp'; // accepted extensions (comma list)
@@ -176,6 +179,9 @@ final class ChatConfig
 
     #[InjectConfig('uploads_enabled')]       public function setUploadsEnabled(bool $v): void      { $this->uploadsEnabled = $v; }
     #[InjectConfig('uploads_guests')]        public function setUploadsGuests(bool $v): void       { $this->uploadsGuests = $v; }
+    #[InjectConfig('uploads_staff_only')]    public function setUploadsStaffOnly(bool $v): void    { $this->uploadsStaffOnly = $v; }
+    #[InjectConfig('upload_key')]            public function setUploadKey(string $v): void         { $this->uploadKey = strtolower(trim($v)); }
+    #[InjectConfig('staff_unignorable')]     public function setStaffUnignorable(bool $v): void    { $this->staffUnignorable = $v; }
     #[InjectConfig('upload_max_kb')]         public function setUploadMaxKb(int $v): void          { $this->uploadMaxKb = max(1, $v); }
     #[InjectConfig('upload_max_dimension')]  public function setUploadMaxDimension(int $v): void   { $this->uploadMaxDimension = max(0, $v); }
     #[InjectConfig('upload_types')]          public function setUploadTypes(string $v): void       { $this->uploadTypesRaw = trim($v); }
@@ -256,6 +262,36 @@ final class ChatConfig
 
     public function uploadsEnabled(): bool      { return $this->uploadsEnabled; }
     public function uploadsGuests(): bool       { return $this->uploadsGuests; }
+    public function uploadsStaffOnly(): bool    { return $this->uploadsStaffOnly; }
+    public function staffUnignorable(): bool    { return $this->staffUnignorable; }
+
+    /**
+     * Who may attach images, as the admin page's one choice: "off", "staff",
+     * "members" or "everyone".
+     */
+    public function uploadsWho(): string
+    {
+        return match (true) {
+            !$this->uploadsEnabled  => 'off',
+            $this->uploadsStaffOnly => 'staff',
+            $this->uploadsGuests    => 'everyone',
+            default                 => 'members',
+        };
+    }
+
+    /**
+     * The key attachments are sealed with on disk (32 bytes), or null when
+     * the key is unset or not 64 hex characters: then files are kept as they
+     * are.
+     */
+    public function uploadKey(): ?string
+    {
+        if (preg_match('/^[0-9a-f]{64}$/', $this->uploadKey) !== 1) {
+            return null;
+        }
+        $raw = hex2bin($this->uploadKey);
+        return $raw === false ? null : $raw;
+    }
     public function uploadMaxKb(): int          { return $this->uploadMaxKb; }
     public function uploadMaxBytes(): int       { return $this->uploadMaxKb * 1024; }
     public function uploadMaxDimension(): int   { return $this->uploadMaxDimension; }
