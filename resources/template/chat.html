@@ -76,6 +76,7 @@
                 {{#audiences}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/audiences}}
                 {{#pm_recipients}}<option value="{{nick}}"{{#selected}} selected{{/selected}}>{{nick}}</option>{{/pm_recipients}}
             </select>
+            {{#allow_pm}}<input type="text" name="to_name" id="chat_to_name" class="input" maxlength="64" autocomplete="off" placeholder="{{chat_pm_to_name}}" aria-label="{{chat_pm_to_name}}">{{/allow_pm}}
         </p>
         {{#postbox_multiline}}
         <textarea name="content" id="chat_content" rows="3" class="input chat-postbox" maxlength="{{max_length}}" placeholder="{{chat_placeholder}}" aria-label="{{chat_placeholder}}" autocomplete="off">{{chat_draft}}</textarea><br>

@@ -416,6 +416,7 @@ final class ChatController extends AbstractController
             'chat_placeholder'     => 'chat.placeholder',
             'chat_send'            => 'chat.send',
             'chat_send_to'         => 'chat.send_to',
+            'chat_pm_to_name'      => 'chat.pm_to_name',
             'chat_to_everyone'     => 'chat.to_everyone',
             'chat_formatting_hint' => 'chat.formatting_hint',
             'chat_pm_to'           => 'chat.pm_to',

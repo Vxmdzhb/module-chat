@@ -18,6 +18,7 @@ return [
     'chat.send'            => 'Invia',
     'chat.attach'          => 'Allega immagine',
     'chat.send_to'         => 'Invia a',
+    'chat.pm_to_name'      => 'o un nome (anche membri offline)',
     'chat.to_everyone'     => 'Tutti',
     'chat.formatting_hint' => 'Formattazione: [b]grassetto[/b] [i]corsivo[/i] [u]sottolineato[/u] [s]barrato[/s] [quote]…[/quote] [code]…[/code] [color=red]…[/color] · /me azione',
     'chat.cannot_post'     => 'Non puoi pubblicare in questo momento.',
