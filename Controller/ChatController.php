@@ -316,6 +316,13 @@ final class ChatController extends AbstractController
 
         // What was typed before the post box changed mode (once; then it's gone).
         $draft = $this->presence->takeDraft();
+        // ?to=<nick>: the roster's PM link, for someone who may have come
+        // after this page was drawn.
+        $toParam = $this->request->query()->get('to');
+        if ($draft['to'] === '' && is_string($toParam) && trim($toParam) !== ''
+            && ChatAudience::fromTo(trim($toParam)) === null) {
+            $draft['to'] = mb_substr(trim($toParam), 0, 64);
+        }
 
         // Online users (excluding self) for the PM recipient dropdown. Staff
         // can also write to members who are hidden from the roster.
@@ -350,6 +357,10 @@ final class ChatController extends AbstractController
         $this->ctx->set('unread_pm_text',    $this->t->t('chat.unread_of', ['unread' => $unreadPm, 'total' => max($unreadPm, $this->pm->received($identity->ident))]));
         $this->ctx->set('has_unread_pm',     $unreadPm > 0);
         $this->ctx->set('settings_url',      $this->urlGen->toPage($this->t->t('WORDING_CHAT_SETTINGS')));
+        if ($allowPm && $draft['to'] !== '' && ChatAudience::fromTo($draft['to']) === null
+            && !in_array($draft['to'], array_column($pmRecipients, 'nick'), true)) {
+            $pmRecipients[] = ['nick' => $draft['to'], 'selected' => true];
+        }
         $this->ctx->set('pm_recipients',     $pmRecipients);
         // Members only / staff only, for whoever is in them.
         $cap = $this->chat->audienceCap();
@@ -416,7 +427,6 @@ final class ChatController extends AbstractController
             'chat_placeholder'     => 'chat.placeholder',
             'chat_send'            => 'chat.send',
             'chat_send_to'         => 'chat.send_to',
-            'chat_pm_to_name'      => 'chat.pm_to_name',
             'chat_to_everyone'     => 'chat.to_everyone',
             'chat_formatting_hint' => 'chat.formatting_hint',
             'chat_pm_to'           => 'chat.pm_to',

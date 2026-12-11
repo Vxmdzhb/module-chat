@@ -258,6 +258,13 @@ final class ChatUsersController extends AbstractController
         $linkProfiles = $this->config->namesLinkToProfile();
         // A profile by id: /en/profile/uid/<hex> (ProfileController reads both forms).
         $profileBase  = $this->urlGen->paramPrefix($this->urlGen->toPage($this->t->t('WORDING_PROFILE')), 'uid');
+        // A PM link on each row: the post box is drawn once when the chat
+        // opens, so its Send to list misses whoever came later; this list
+        // is the live one, and the link opens the post box with them chosen.
+        $viewer  = $this->presence->identity();
+        $canPm   = $this->config->allowPm() && $viewer !== null
+            && ($viewer->isMember || !$this->config->disableGuestPm());
+        $pmLabel = $this->t->t('chat.pm_link');
 
         $adminTag = $this->t->t('chat.role_admin');
         $modTag   = $this->t->t('chat.role_mod');
@@ -348,7 +355,16 @@ final class ChatUsersController extends AbstractController
                 $actionsHtml = '';
             }
 
-            $out .= '<li>' . $nameHtml . $roleHtml . $actionsHtml . '</li>';
+            $pmHtml = '';
+            $rowNick = self::mStr($u, 'nick', '');
+            if ($canPm && $ident !== '' && $ident !== $viewerIdent && $rowNick !== ''
+                && self::mInt($u, 'status', ChatPresenceService::STATUS_ACTIVE) === ChatPresenceService::STATUS_ACTIVE) {
+                $pmHtml = ' <a class="chat-pm-link" target="_top" href="'
+                    . $this->esc($this->urlGen->toPage($this->t->t('WORDING_CHAT'), ['to' => $rowNick]))
+                    . '">' . $this->esc($pmLabel) . '</a>';
+            }
+
+            $out .= '<li>' . $nameHtml . $roleHtml . $pmHtml . $actionsHtml . '</li>';
         }
         $out .= '</ul>';
 

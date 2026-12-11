@@ -18,7 +18,7 @@ return [
     'chat.send'            => 'Send',
     'chat.attach'          => 'Attach image',
     'chat.send_to'         => 'Send to',
-    'chat.pm_to_name'      => 'or a name (members offline too)',
+    'chat.pm_link'         => 'PM',
     'chat.to_everyone'     => 'Everyone',
     'chat.formatting_hint' => 'Formatting: [b]bold[/b] [i]italic[/i] [u]underline[/u] [s]strike[/s] [quote]…[/quote] [code]…[/code] [color=red]…[/color] · /me action',
     'chat.cannot_post'     => 'You cannot post right now.',
