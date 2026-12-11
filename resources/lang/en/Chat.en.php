@@ -18,6 +18,8 @@ return [
     'chat.send'            => 'Send',
     'chat.attach'          => 'Attach image',
     'chat.send_to'         => 'Send to',
+    'chat.pm_pick'         => 'Private message to',
+    'chat.pm_write'        => 'Write',
     'chat.pm_link'         => 'PM',
     'chat.to_everyone'     => 'Everyone',
     'chat.formatting_hint' => 'Formatting: [b]bold[/b] [i]italic[/i] [u]underline[/u] [s]strike[/s] [quote]…[/quote] [code]…[/code] [color=red]…[/color] · /me action',
