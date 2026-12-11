@@ -297,27 +297,6 @@ final class ChatUsersController extends AbstractController
             . ': ' . (count($users) - $nWaiting)
             . ($extra !== [] ? ' <span class="chat-roster-extra">(' . $this->esc(implode(', ', $extra)) . ')</span>' : '')
             . '</p>';
-        // The same people as a dropdown: this frame refreshes itself, so the
-        // list stays current where the post box's can't. Write opens the post
-        // box (the whole page) with the choice made.
-        if ($canPm) {
-            $options = '';
-            foreach ($users as $u) {
-                $n = self::mStr($u, 'nick', '');
-                $i = self::mStr($u, 'ident', '');
-                if ($n !== '' && $i !== '' && $i !== $viewerIdent
-                    && self::mInt($u, 'status', ChatPresenceService::STATUS_ACTIVE) === ChatPresenceService::STATUS_ACTIVE) {
-                    $options .= '<option value="' . $this->esc($n) . '">' . $this->esc($n) . '</option>';
-                }
-            }
-            if ($options !== '') {
-                $out .= '<form method="get" action="' . $this->esc($this->urlGen->toPage($this->t->t('WORDING_CHAT'))) . '"'
-                    . ' target="_top" class="chat-pm-pick">'
-                    . '<label>' . $this->esc($this->t->t('chat.pm_pick')) . ' <select name="to">' . $options . '</select></label> '
-                    . '<button type="submit">' . $this->esc($this->t->t('chat.pm_write')) . '</button>'
-                    . '</form>';
-            }
-        }
         $out .= '<ul class="chat-users-list">';
 
         foreach ($users as $u) {

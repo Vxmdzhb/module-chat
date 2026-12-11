@@ -18,8 +18,6 @@ return [
     'chat.send'            => 'Invia',
     'chat.attach'          => 'Allega immagine',
     'chat.send_to'         => 'Invia a',
-    'chat.pm_pick'         => 'Messaggio privato a',
-    'chat.pm_write'        => 'Scrivi',
     'chat.pm_link'         => 'MP',
     'chat.to_everyone'     => 'Tutti',
     'chat.formatting_hint' => 'Formattazione: [b]grassetto[/b] [i]corsivo[/i] [u]sottolineato[/u] [s]barrato[/s] [quote]…[/quote] [code]…[/code] [color=red]…[/color] · /me azione',
